@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cricket TV Overlay</title>
+<title>ScoreCast Cricket Overlay</title>
 
 <style>
 * {
@@ -18,43 +18,52 @@ html, body {
     height: 100%;
     overflow: hidden;
     background: transparent;
-    font-family: Arial, sans-serif;
+    font-family: Arial, Helvetica, sans-serif;
 }
 
 .scoreboard {
     position: absolute;
-    bottom: 35px;
     left: 50%;
+    bottom: 35px;
     transform: translateX(-50%);
+
     width: 850px;
-    height: 65px;
+    height: 62px;
+
     display: flex;
     align-items: center;
-    background: rgba(12, 20, 34, 0.96);
-    border-radius: 5px;
-    color: white;
+    gap: 8px;
+
     padding: 5px 9px;
-    gap: 9px;
+
+    color: #fff;
+    background: rgba(12, 20, 34, 0.96);
+
+    border-radius: 5px;
     border-left: 3px solid #e2b62e;
 }
 
 .team {
-    width: 45px;
+    width: 43px;
+    flex-shrink: 0;
     text-align: center;
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 800;
+    overflow: hidden;
+    white-space: nowrap;
 }
 
 .score {
     width: 105px;
+    flex-shrink: 0;
     text-align: center;
     border-right: 1px solid #536174;
 }
 
 .runs {
-    font-size: 27px;
+    font-size: 26px;
+    line-height: 27px;
     font-weight: 800;
-    line-height: 28px;
 }
 
 .overs {
@@ -68,17 +77,19 @@ html, body {
     min-width: 0;
     display: flex;
     flex-direction: column;
+    justify-content: center;
     gap: 7px;
     padding: 0 7px;
 }
 
 .player {
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
     gap: 5px;
-    font-size: 12px;
+    font-size: 11px;
     white-space: nowrap;
+    min-width: 0;
 }
 
 .player-name {
@@ -88,20 +99,24 @@ html, body {
 }
 
 .player-score {
+    flex-shrink: 0;
     font-weight: 700;
 }
 
 .bowler {
-    width: 125px;
+    width: 140px;
+    flex-shrink: 0;
     border-left: 1px solid #536174;
     padding-left: 9px;
+
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 4px;
+    overflow: hidden;
 }
 
 .bowler-name {
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 700;
     white-space: nowrap;
     overflow: hidden;
@@ -109,25 +124,35 @@ html, body {
 }
 
 .bowler-stats {
-    font-size: 10px;
+    font-size: 9px;
     color: #c5d0df;
+    white-space: nowrap;
 }
 
 .history {
     display: flex;
+    align-items: center;
     gap: 3px;
+    min-height: 15px;
+    overflow: hidden;
 }
 
 .ball {
-    width: 16px;
+    min-width: 16px;
     height: 16px;
-    border-radius: 50%;
+    padding: 0 3px;
+    flex-shrink: 0;
+
+    border-radius: 9px;
     background: #34445b;
+
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 9px;
+
+    font-size: 8px;
     font-weight: 700;
+    white-space: nowrap;
 }
 
 .ball.wicket {
@@ -138,11 +163,14 @@ html, body {
     background: #168b66;
 }
 
+.ball.extra {
+    background: #b47b21;
+}
+
 .right-team {
     border-left: 1px solid #536174;
     padding-left: 8px;
 }
-
 </style>
 </head>
 
@@ -150,115 +178,366 @@ html, body {
 
 <div class="scoreboard">
 
-    <div class="team" id="team1">BAN</div>
+    <!-- Batting Team -->
+    <div class="team" id="team-left">TEAM A</div>
 
+    <!-- Main Score -->
     <div class="score">
-        <div class="runs" id="score">156/3</div>
-        <div class="overs" id="overs">17.4 OV</div>
+        <div class="runs" id="score">0/0</div>
+        <div class="overs" id="overs">0.0 OV</div>
     </div>
 
+    <!-- Two Batters -->
     <div class="batters">
 
         <div class="player">
             <span class="player-name" id="batter1">Batter 1*</span>
-            <span class="player-score" id="batter1Score">68 (42)</span>
+            <span class="player-score" id="batter1-score">0 (0)</span>
         </div>
 
         <div class="player">
             <span class="player-name" id="batter2">Batter 2</span>
-            <span class="player-score" id="batter2Score">31 (20)</span>
+            <span class="player-score" id="batter2-score">0 (0)</span>
         </div>
 
     </div>
 
+    <!-- Bowler and Over History -->
     <div class="bowler">
 
-        <div class="bowler-name" id="bowler">Bowler Name</div>
+        <div class="bowler-name" id="bowler">Bowler</div>
 
-        <div class="bowler-stats" id="bowlerStats">
-            3.4 - 28 - 1
+        <div class="bowler-stats" id="bowler-stats">
+            0.0 - 0 - 0
         </div>
 
-        <div class="history" id="history">
-            <span class="ball">1</span>
-            <span class="ball boundary">4</span>
-            <span class="ball">0</span>
-            <span class="ball wicket">W</span>
-            <span class="ball">2</span>
-            <span class="ball boundary">6</span>
-        </div>
+        <div class="history" id="history"></div>
 
     </div>
 
-    <div class="team right-team" id="team2">IND</div>
+    <!-- Bowling Team -->
+    <div class="team right-team" id="team-right">TEAM B</div>
 
 </div>
 
 <script>
 const API = "/api/state";
 
+const $ = id => document.getElementById(id);
+
+
+// Convert balls into overs
+function oversText(balls) {
+    balls = Number(balls) || 0;
+
+    return Math.floor(balls / 6) + "." + (balls % 6);
+}
+
+
+// Generate team short name without hardcoding BAN/IND
+function shortTeamName(team) {
+    if (!team) return "TEAM";
+
+    if (team.shortName) return team.shortName;
+    if (team.short) return team.short;
+
+    const name = String(team.name || "TEAM").trim();
+
+    const words = name.split(/\s+/);
+
+    if (words.length > 1) {
+        return words.map(word => word[0]).join("").toUpperCase().slice(0, 4);
+    }
+
+    return name.substring(0, 3).toUpperCase();
+}
+
+
+// Get current batting and bowling information
+function getMatchData(state) {
+
+    const batting = state.teams?.[state.battingTeam];
+    const bowling = state.teams?.[state.bowlingTeam];
+
+    if (!batting || !bowling) return null;
+
+    const striker = state.batters?.[state.striker];
+    const nonStriker = state.batters?.[state.nonStriker];
+    const bowler = state.bowlers?.[state.currentBowler];
+
+    return {
+        batting,
+        bowling,
+        striker,
+        nonStriker,
+        bowler
+    };
+}
+
+
+// Batter score
+function batterText(player) {
+
+    if (!player) return "0 (0)";
+
+    return `${player.runs ?? 0} (${player.balls ?? 0})`;
+}
+
+
+// Compact ball descriptions
+function compactBall(description) {
+
+    const value = String(description || "");
+
+    if (value.startsWith("Wicket:")) {
+        return {
+            label: "W",
+            type: "wicket"
+        };
+    }
+
+    if (value.startsWith("Wide")) {
+        return {
+            label: "WD",
+            type: "extra"
+        };
+    }
+
+    if (value.startsWith("No-ball")) {
+        return {
+            label: "NB",
+            type: "extra"
+        };
+    }
+
+    if (value.startsWith("Bye")) {
+        return {
+            label: "B",
+            type: "extra"
+        };
+    }
+
+    if (value.startsWith("Leg-bye")) {
+        return {
+            label: "LB",
+            type: "extra"
+        };
+    }
+
+    const match = value.match(/^(\d+)\s+run/);
+
+    if (match) {
+        const runs = Number(match[1]);
+
+        return {
+            label: String(runs),
+            type: runs === 4 || runs === 6 ? "boundary" : ""
+        };
+    }
+
+    return {
+        label: value.substring(0, 4),
+        type: ""
+    };
+}
+
+
+// Find the most recent over's deliveries.
+//
+// Engine history contains:
+// { before, description, at }
+//
+// We use before.legalBalls to identify over boundaries.
+function getLastOverHistory(history, state) {
+
+    if (!Array.isArray(history) || history.length === 0) {
+        return [];
+    }
+
+    const boundaries = [];
+
+    for (let i = 0; i < history.length; i++) {
+
+        const beforeBalls =
+            Number(history[i]?.before?.legalBalls ?? 0);
+
+        const afterBalls =
+            i + 1 < history.length
+                ? Number(history[i + 1]?.before?.legalBalls ?? state.legalBalls)
+                : Number(state.legalBalls ?? 0);
+
+        const beforeOver = Math.floor(beforeBalls / 6);
+        const afterOver = Math.floor(afterBalls / 6);
+
+        if (
+            afterOver > beforeOver &&
+            afterBalls > beforeBalls
+        ) {
+            boundaries.push(i);
+        }
+    }
+
+    // No completed over yet
+    if (boundaries.length === 0) {
+        return history.slice(-8);
+    }
+
+    const lastBoundary = boundaries[boundaries.length - 1];
+
+    // Deliveries after the last completed over
+    const currentOver = history.slice(lastBoundary + 1);
+
+    if (currentOver.length > 0) {
+        return currentOver.slice(-8);
+    }
+
+    // If the current over has no deliveries yet,
+    // show the last completed over.
+    const previousBoundary =
+        boundaries.length > 1
+            ? boundaries[boundaries.length - 2]
+            : -1;
+
+    return history.slice(previousBoundary + 1, lastBoundary + 1).slice(-8);
+}
+
+
+// Render ball history
+function renderHistory(history, state) {
+
+    const box = $("history");
+    box.innerHTML = "";
+
+    const balls = getLastOverHistory(history, state);
+
+    balls.forEach(item => {
+
+        const result = compactBall(item.description);
+
+        const chip = document.createElement("span");
+
+        chip.className = "ball";
+
+        if (result.type) {
+            chip.classList.add(result.type);
+        }
+
+        chip.textContent = result.label;
+
+        box.appendChild(chip);
+    });
+}
+
+
+// Render complete scoreboard
+function render(state) {
+
+    const data = getMatchData(state);
+
+    if (!data) return;
+
+    const {
+        batting,
+        bowling,
+        striker,
+        nonStriker,
+        bowler
+    } = data;
+
+
+    // Team names
+    $("team-left").textContent = shortTeamName(batting);
+    $("team-right").textContent = shortTeamName(bowling);
+
+
+    // Main score
+    $("score").textContent =
+        `${state.score ?? 0}/${state.wickets ?? 0}`;
+
+    $("overs").textContent =
+        `${oversText(state.legalBalls)} OV`;
+
+
+    // Striker
+    $("batter1").textContent =
+        (striker?.name || state.striker || "Batter 1") + "*";
+
+    $("batter1-score").textContent =
+        batterText(striker);
+
+
+    // Non-striker
+    $("batter2").textContent =
+        nonStriker?.name || state.nonStriker || "Batter 2";
+
+    $("batter2-score").textContent =
+        batterText(nonStriker);
+
+
+    // Bowler
+    $("bowler").textContent =
+        bowler?.name || state.currentBowler || "Bowler";
+
+    if (bowler) {
+
+        $("bowler-stats").textContent =
+            `${oversText(bowler.balls)} - ${bowler.runs} - ${bowler.wickets}`;
+
+    } else {
+
+        $("bowler-stats").textContent = "0.0 - 0 - 0";
+    }
+
+
+    // Last over history
+    renderHistory(state.history, state);
+}
+
+
+// Fetch latest server state
 async function updateScoreboard() {
+
     try {
-        const response = await fetch(API);
-        if (!response.ok) return;
 
-        const data = await response.json();
+        const response = await fetch(
+            API + "?t=" + Date.now(),
+            {
+                method: "GET",
+                cache: "no-store"
+            }
+        );
 
-        const state = data.state || data;
-
-        if (state.team1) document.getElementById("team1").textContent = state.team1;
-        if (state.team2) document.getElementById("team2").textContent = state.team2;
-
-        if (state.runs !== undefined) {
-            document.getElementById("score").textContent =
-                state.runs + "/" + (state.wickets ?? 0);
+        if (!response.ok) {
+            throw new Error("Server response: " + response.status);
         }
 
-        if (state.overs !== undefined) {
-            document.getElementById("overs").textContent =
-                state.overs + " OV";
+        const result = await response.json();
+
+        const state = result.state || result;
+
+        if (!state || !Array.isArray(state.teams)) {
+            return;
         }
 
-        if (state.batter1) document.getElementById("batter1").textContent = state.batter1;
-        if (state.batter2) document.getElementById("batter2").textContent = state.batter2;
-
-        if (state.batter1Score !== undefined)
-            document.getElementById("batter1Score").textContent = state.batter1Score;
-
-        if (state.batter2Score !== undefined)
-            document.getElementById("batter2Score").textContent = state.batter2Score;
-
-        if (state.bowler) document.getElementById("bowler").textContent = state.bowler;
-
-        if (state.bowlerStats !== undefined)
-            document.getElementById("bowlerStats").textContent = state.bowlerStats;
-
-        if (Array.isArray(state.history)) {
-            const history = document.getElementById("history");
-            history.innerHTML = "";
-
-            state.history.slice(-6).forEach(value => {
-                const ball = document.createElement("span");
-                ball.className = "ball";
-
-                if (String(value).toUpperCase() === "W") {
-                    ball.classList.add("wicket");
-                } else if (["4", "6"].includes(String(value))) {
-                    ball.classList.add("boundary");
-                }
-
-                ball.textContent = value;
-                history.appendChild(ball);
-            });
-        }
+        render(state);
 
     } catch (error) {
-        // Keep the last displayed score if connection is unavailable.
+
+        console.warn(
+            "Scoreboard update error:",
+            error.message
+        );
     }
 }
 
+
+// Initial update
 updateScoreboard();
+
+
+// Automatic update every second
 setInterval(updateScoreboard, 1000);
+
 </script>
 
 </body>
