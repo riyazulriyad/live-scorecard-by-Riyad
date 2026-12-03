@@ -1,4 +1,318 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScoreCast Live Overlay</title><link rel="stylesheet" href="./style.css"></head><body class="overlay-page"><main class="broadcast"><div class="broadcast-top"><span class="live-dot"></span> LIVE CRICKET <span id="ov-format">T20</span><span class="broadcast-title" id="ov-title">LIVE CRICKET</span></div><div class="broadcast-main"><div class="team-block"><small id="ov-batting">TEAM A</small><strong id="ov-score">0/0</strong><span id="ov-overs">0.0 Overs</span></div><div class="target-block" id="ov-target">1st INNINGS</div><div class="team-block right"><small id="ov-bowling">TEAM B</small><strong id="ov-runrate">CRR 0.00</strong><span id="ov-status">MATCH IN PROGRESS</span></div></div><div class="broadcast-bottom"><div><b id="ov-striker">Striker</b><span id="ov-striker-stat">0 (0)</span></div><div><b id="ov-non">Non-striker</b><span id="ov-non-stat">0 (0)</span></div><div><b id="ov-bowler">Bowler</b><span id="ov-bowler-stat">0-0 (0.0)</span></div></div><div class="broadcast-footer" id="ov-last">SCORECAST LIVE SCOREBOARD</div></main><script type="module">
-import {oversText} from './engine.js'; const KEY='scorecast-match-v1'; const $=id=>document.getElementById(id); const fmt=n=>Number(n||0).toFixed(2);
-function update(){let s;try{s=JSON.parse(localStorage.getItem(KEY))}catch{} if(!s)return;const bat=s.teams[s.battingTeam],bowl=s.teams[s.bowlingTeam],a=s.batters[s.striker]||{},b=s.batters[s.nonStriker]||{},w=s.bowlers[s.currentBowler]||{};$('ov-title').textContent=s.matchTitle;$('ov-format').textContent=s.format;$('ov-batting').textContent=bat.name;$('ov-bowling').textContent=bowl.name;$('ov-score').textContent=`${s.score}/${s.wickets}`;$('ov-overs').textContent=`${oversText(s.legalBalls)} Overs`;$('ov-target').textContent=s.target?`TARGET ${s.target} · NEED ${Math.max(0,s.target-s.score)}`:'1ST INNINGS';$('ov-runrate').textContent=`CRR ${s.legalBalls?fmt(s.score/(s.legalBalls/6)):'0.00'}`;$('ov-status').textContent=s.matchComplete?'MATCH COMPLETE':s.inningsComplete?'INNINGS BREAK':'LIVE';$('ov-striker').textContent=`${s.striker||'—'} *`;$('ov-striker-stat').textContent=`${a.runs||0} (${a.balls||0})`;$('ov-non').textContent=s.nonStriker||'—';$('ov-non-stat').textContent=`${b.runs||0} (${b.balls||0})`;$('ov-bowler').textContent=s.currentBowler||'—';$('ov-bowler-stat').textContent=`${w.wickets||0}-${w.runs||0} (${oversText(w.balls||0)})`;$('ov-last').textContent=s.lastEvent||'SCORECAST LIVE SCOREBOARD'}update();window.addEventListener('storage',update);setInterval(update,700);
-</script></body></html>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ScoreCast Live Overlay</title>
+  <link rel="stylesheet" href="./style.css">
+
+  <style>
+    body.overlay-page {
+      background: transparent !important;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .broadcast {
+      width: 100%;
+      max-width: 1100px;
+      margin: 0 auto;
+      color: white;
+      background: rgba(8, 15, 29, 0.96);
+      border: 2px solid #d5a63c;
+      border-radius: 12px;
+      overflow: hidden;
+      font-family: Arial, sans-serif;
+      box-sizing: border-box;
+    }
+
+    .broadcast-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 16px;
+      background: #111e35;
+      font-weight: bold;
+      font-size: 14px;
+    }
+
+    .live-dot {
+      width: 9px;
+      height: 9px;
+      background: #ff3030;
+      border-radius: 50%;
+      display: inline-block;
+      box-shadow: 0 0 8px #ff3030;
+    }
+
+    .broadcast-title {
+      margin-left: auto;
+      color: #e4b84c;
+    }
+
+    .broadcast-main {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      padding: 18px;
+      gap: 15px;
+    }
+
+    .team-block {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .team-block.right {
+      text-align: right;
+    }
+
+    .team-block small {
+      color: #e4b84c;
+      font-weight: bold;
+    }
+
+    .team-block strong {
+      font-size: clamp(25px, 5vw, 42px);
+    }
+
+    .target-block {
+      text-align: center;
+      font-size: 13px;
+      font-weight: bold;
+      color: #e4b84c;
+    }
+
+    .broadcast-bottom {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      background: #17243b;
+      padding: 12px 16px;
+      gap: 12px;
+    }
+
+    .broadcast-bottom > div {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .broadcast-bottom b {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .broadcast-bottom span {
+      color: #e4b84c;
+      font-size: 13px;
+    }
+
+    .broadcast-footer {
+      padding: 7px 16px;
+      background: #0b1425;
+      color: #b9c5d7;
+      font-size: 11px;
+      text-align: center;
+    }
+
+    @media(max-width: 550px) {
+      .broadcast-main {
+        padding: 12px 8px;
+        gap: 5px;
+      }
+
+      .broadcast-bottom {
+        padding: 10px 8px;
+        gap: 6px;
+      }
+
+      .broadcast-bottom b {
+        font-size: 12px;
+      }
+
+      .broadcast-bottom span {
+        font-size: 10px;
+      }
+    }
+  </style>
+</head>
+
+<body class="overlay-page">
+
+  <main class="broadcast">
+
+    <div class="broadcast-top">
+      <span class="live-dot"></span>
+      LIVE CRICKET
+      <span id="ov-format">T20</span>
+      <span class="broadcast-title" id="ov-title">LIVE CRICKET</span>
+    </div>
+
+    <div class="broadcast-main">
+
+      <div class="team-block">
+        <small id="ov-batting">TEAM A</small>
+        <strong id="ov-score">0/0</strong>
+        <span id="ov-overs">0.0 Overs</span>
+      </div>
+
+      <div class="target-block" id="ov-target">
+        1ST INNINGS
+      </div>
+
+      <div class="team-block right">
+        <small id="ov-bowling">TEAM B</small>
+        <strong id="ov-runrate">CRR 0.00</strong>
+        <span id="ov-status">MATCH IN PROGRESS</span>
+      </div>
+
+    </div>
+
+    <div class="broadcast-bottom">
+
+      <div>
+        <b id="ov-striker">Striker *</b>
+        <span id="ov-striker-stat">0 (0)</span>
+      </div>
+
+      <div>
+        <b id="ov-non">Non-striker</b>
+        <span id="ov-non-stat">0 (0)</span>
+      </div>
+
+      <div>
+        <b id="ov-bowler">Bowler</b>
+        <span id="ov-bowler-stat">0-0 (0.0)</span>
+      </div>
+
+    </div>
+
+    <div class="broadcast-footer" id="ov-last">
+      CONNECTING TO SCORE SERVER...
+    </div>
+
+  </main>
+
+  <script type="module">
+    import { oversText } from './engine.js';
+
+    const KEY = 'scorecast-match-v1';
+
+    const $ = id => document.getElementById(id);
+
+    const fmt = value => Number(value || 0).toFixed(2);
+
+    function paint(state) {
+      if (
+        !state ||
+        !state.teams ||
+        !state.teams[state.battingTeam] ||
+        !state.teams[state.bowlingTeam]
+      ) return;
+
+      const batting = state.teams[state.battingTeam];
+      const bowling = state.teams[state.bowlingTeam];
+
+      const striker = state.batters?.[state.striker] || {};
+      const nonStriker = state.batters?.[state.nonStriker] || {};
+      const bowler = state.bowlers?.[state.currentBowler] || {};
+
+      $('ov-title').textContent = state.matchTitle || 'LIVE CRICKET';
+      $('ov-format').textContent = state.format || 'T20';
+
+      $('ov-batting').textContent = batting.name || 'BATTING';
+      $('ov-bowling').textContent = bowling.name || 'BOWLING';
+
+      $('ov-score').textContent =
+        `${state.score || 0}/${state.wickets || 0}`;
+
+      $('ov-overs').textContent =
+        `${oversText(state.legalBalls || 0)} Overs`;
+
+      const target = state.target;
+
+      $('ov-target').textContent = target
+        ? `TARGET ${target} · NEED ${Math.max(0, target - state.score)}`
+        : state.inningsNo === 2
+          ? '2ND INNINGS'
+          : '1ST INNINGS';
+
+      const runRate = state.legalBalls
+        ? (state.score / (state.legalBalls / 6)).toFixed(2)
+        : '0.00';
+
+      $('ov-runrate').textContent = `CRR ${runRate}`;
+
+      $('ov-status').textContent = state.matchComplete
+        ? 'MATCH COMPLETE'
+        : state.inningsComplete
+          ? 'INNINGS BREAK'
+          : 'LIVE';
+
+      $('ov-striker').textContent =
+        `${state.striker || '—'} *`;
+
+      $('ov-striker-stat').textContent =
+        `${striker.runs || 0} (${striker.balls || 0})`;
+
+      $('ov-non').textContent =
+        state.nonStriker || '—';
+
+      $('ov-non-stat').textContent =
+        `${nonStriker.runs || 0} (${nonStriker.balls || 0})`;
+
+      $('ov-bowler').textContent =
+        state.currentBowler || '—';
+
+      $('ov-bowler-stat').textContent =
+        `${bowler.wickets || 0}-${bowler.runs || 0} (${oversText(bowler.balls || 0)})`;
+
+      $('ov-last').textContent =
+        state.lastEvent || 'SCORECAST LIVE SCOREBOARD';
+    }
+
+    async function updateScore() {
+      try {
+        const response = await fetch('/api/state', {
+          method: 'GET',
+          cache: 'no-store'
+        });
+
+        if (!response.ok) {
+          throw new Error('Server unavailable');
+        }
+
+        const result = await response.json();
+
+        if (result.state) {
+          paint(result.state);
+          return;
+        }
+
+      } catch (error) {
+        console.warn('Overlay server connection:', error);
+      }
+
+      // Local preview fallback
+      try {
+        const local = JSON.parse(localStorage.getItem(KEY));
+
+        if (local) paint(local);
+
+      } catch (error) {
+        console.warn('Local score unavailable:', error);
+      }
+    }
+
+    updateScore();
+    setInterval(updateScore, 800);
+
+  </script>
+
+</body>
+</html>
