@@ -110,7 +110,6 @@ function render() {
   if (!batting || !bowling) return;
 
   $('match-title').textContent = state.matchTitle;
-  $('format-label').textContent = state.format;
   $('score').textContent = `${state.score}/${state.wickets}`;
 
   $('overs').textContent =
@@ -237,7 +236,6 @@ $('setup-form').addEventListener('submit', event => {
 
     state = setupMatch(freshMatch(), {
       matchTitle: $('setup-title').value,
-      format: $('setup-format').value,
       oversLimit: $('setup-overs').value,
       teams: [
         {
