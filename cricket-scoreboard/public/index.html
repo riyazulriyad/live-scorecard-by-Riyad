@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScoreCast Cricket Control</title><link rel="stylesheet" href="./style.css"></head><body>
+<header class="topbar"><div class="brand"><span class="brand-mark">SC</span><div><b>ScoreCast</b><small>CRICKET CONTROL ROOM</small></div></div><div class="top-actions"><span id="match-status" class="live-pill">LIVE</span><button class="btn ghost" id="overlay-link">Open Overlay ↗</button><button class="btn" id="new-match">＋ New Match</button></div></header>
+<main class="wrap"><section class="hero"><div><div class="eyebrow">LIVE MATCH CENTRE · <span id="format-label">T20</span></div><h1 id="match-title">LIVE CRICKET</h1><p id="target-line">First innings</p></div><div class="hero-score"><strong id="score">0/0</strong><span id="overs">0.0 / 20</span></div></section>
+<section class="teams-row"><div><small>BATTING</small><h2 id="batting-name">TEAM A</h2></div><div class="vs">VS</div><div><small>BOWLING</small><h2 id="bowling-name">TEAM B</h2></div></section>
+<section class="grid-two"><article class="panel"><div class="panel-head"><h3>Batting now</h3><span class="subtle">STRIKER & NON-STRIKER</span></div><label>Striker<select id="striker-select"></select></label><p class="player-stat" id="striker-stats">—</p><label>Non-striker<select id="non-select"></select></label><p class="player-stat" id="non-stats">—</p><div class="divider"></div><label>Incoming batter (select before wicket)<select id="new-batter"><option value="">Select incoming batter</option></select></label></article>
+<article class="panel"><div class="panel-head"><h3>Current bowler</h3><span class="subtle">BOWLING FIGURES</span></div><label>Bowler<select id="bowler-select"></select></label><p class="player-stat" id="bowler-stats">—</p><p class="hint">৬টি বৈধ বল শেষে ওভার শেষ হবে। পরের ওভারের বোলার এখানে নির্বাচন করুন।</p></article></section>
+<section class="panel scoring"><div class="panel-head"><h3>Scoring controls</h3><span class="subtle">TAP TO RECORD BALL</span></div><div class="run-buttons"> <button data-run="0">0</button><button data-run="1">1</button><button data-run="2">2</button><button data-run="3">3</button><button data-run="4" class="boundary">4</button><button data-run="5">5</button><button data-run="6" class="boundary">6</button></div><div class="extra-buttons"><button data-extra="wide">＋ Wide</button><button data-extra="noball">＋ No-ball</button><button data-extra="bye">＋ Bye</button><button data-extra="legbye">＋ Leg-bye</button><button id="wicket" class="danger">✕ Wicket</button><button id="undo" class="ghost">↶ Undo</button></div><div class="hint" id="last-event">Match ready</div></section>
+<section class="grid-two"><article class="panel"><h3>Batting scorecard</h3><div class="table-scroll"><table><thead><tr><th>Batter</th><th>R</th><th>B</th><th>4</th><th>6</th><th>SR</th></tr></thead><tbody id="batting-table"></tbody></table></div></article><article class="panel"><h3>Bowling scorecard</h3><div class="table-scroll"><table><thead><tr><th>Bowler</th><th>O</th><th>R</th><th>W</th><th> Econ</th></tr></thead><tbody id="bowling-table"></tbody></table></div></article></section>
+<section class="panel"><div class="panel-head"><h3>Recent deliveries</h3><button class="btn small" id="copy-overlay">Copy Overlay URL</button></div><div id="recent" class="recent"></div><button id="next-innings" class="btn next" hidden>Start Second Innings →</button></section><footer>ScoreCast · Manual live scoring · Use the overlay URL as a Browser Source in OBS</footer></main>
+<dialog id="setup-dialog"><form id="setup-form" method="dialog"><div class="panel-head"><h2>New match setup</h2><button type="button" class="close" onclick="document.getElementById('setup-dialog').close()">✕</button></div><label>Match title<input id="setup-title" value="LIVE CRICKET" required></label><div class="grid-two"><label>Format<select id="setup-format"><option>T20</option><option>ODI</option><option>TEST</option></select></label><label>Overs limit<input id="setup-overs" type="number" min="1" value="20"></label></div><div class="grid-two"><label>Team A name<input id="team-a" value="TEAM A" required></label><label>Team B name<input id="team-b" value="TEAM B" required></label></div><div class="grid-two"><label>Team A players (one name per line)<textarea id="players-a" required>Player A1
+Player A2
+Player A3
+Player A4
+Player A5
+Player A6
+Player A7
+Player A8
+Player A9
+Player A10
+Player A11</textarea></label><label>Team B players (one name per line)<textarea id="players-b" required>Player B1
+Player B2
+Player B3
+Player B4
+Player B5
+Player B6
+Player B7
+Player B8
+Player B9
+Player B10
+Player B11</textarea></label></div><button class="btn next" type="submit">Create Match</button></form></dialog><script type="module" src="./app.js"></script></body></html>
