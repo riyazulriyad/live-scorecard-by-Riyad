@@ -252,6 +252,11 @@ body.is-overlay {
   flex-wrap: wrap;
 }
 
+.empty-note {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
 .ball-chip {
   background: #143f42;
   color: #fff;
@@ -547,8 +552,15 @@ input[type="text"], input[type="number"], select {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 4px;
   padding: 4px 2px;
   border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+
+.squad-mini-actions {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
 }
 
 .squad-mini-actions button {
@@ -558,8 +570,11 @@ input[type="text"], input[type="number"], select {
   border-radius: 3px;
   font-size: 10px;
   padding: 2px 5px;
-  margin-left: 3px;
   cursor: pointer;
+}
+
+.squad-mini-actions button.del-btn {
+  background: #7f1d1d;
 }
 
 /* ================= MODAL ================= */
@@ -620,6 +635,7 @@ input[type="text"], input[type="number"], select {
   justify-content: flex-end;
   align-items: center;
   padding-bottom: 12px;
+  overflow: hidden;
 }
 
 .ov-ticker {
@@ -710,6 +726,9 @@ input[type="text"], input[type="number"], select {
   text-transform: uppercase;
   padding: 0 8px;
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ov-team-badge.left {
