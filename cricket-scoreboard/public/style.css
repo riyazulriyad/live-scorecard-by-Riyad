@@ -20,13 +20,18 @@
   font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 }
 
+html, body {
+  min-height: 100%;
+}
+
 body {
   background: var(--bg-page);
   color: var(--text-main);
-  min-height: 100vh;
 }
 
-body.is-overlay {
+body.is-overlay,
+html.is-overlay-html,
+body.is-overlay html {
   background: transparent !important;
   overflow: hidden;
 }
@@ -35,7 +40,6 @@ body.is-overlay {
   display: none !important;
 }
 
-/* ================= TOPBAR ================= */
 .topbar {
   background: #051314;
   border-bottom: 1px solid var(--border-color);
@@ -97,7 +101,6 @@ body.is-overlay {
   border-color: var(--accent-gold);
 }
 
-/* ================= DASHBOARD GRID ================= */
 .dashboard-grid {
   max-width: 1320px;
   margin: 14px auto;
@@ -149,7 +152,6 @@ body.is-overlay {
   gap: 4px;
 }
 
-/* ================= HERO SCORE CARD ================= */
 .hero-meta {
   display: flex;
   justify-content: space-between;
@@ -289,7 +291,6 @@ body.is-overlay {
 .ball-chip.six { background: #16a34a; }
 .ball-chip.wicket { background: #dc2626; }
 
-/* ================= SCORE CONTROLLER ================= */
 .action-grid-top {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -398,7 +399,6 @@ body.is-overlay {
   gap: 7px;
 }
 
-/* ================= TABLES ================= */
 .table-wrap {
   overflow-x: auto;
 }
@@ -428,7 +428,6 @@ body.is-overlay {
   padding: 8px 8px 2px;
 }
 
-/* ================= SIDE PANELS ================= */
 .display-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -588,7 +587,6 @@ input[type="text"], input[type="number"], select {
   background: #7f1d1d;
 }
 
-/* ================= MODAL ================= */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -638,12 +636,11 @@ input[type="text"], input[type="number"], select {
   gap: 8px;
 }
 
-/* ========================================================= */
-/* SLIM BOTTOM BROADCAST OVERLAY STYLES                      */
-/* ========================================================= */
 .overlay-canvas {
   position: fixed;
   inset: 0;
+  width: 100vw;
+  height: 100vh;
   pointer-events: none;
   display: flex;
   flex-direction: column;
@@ -651,6 +648,7 @@ input[type="text"], input[type="number"], select {
   align-items: center;
   padding-bottom: 12px;
   overflow: hidden;
+  z-index: 9999;
 }
 
 .ov-ticker {
@@ -721,6 +719,7 @@ input[type="text"], input[type="number"], select {
   border: 1px solid rgba(255, 255, 255, 0.18);
   transform: scale(var(--ov-scale));
   transform-origin: bottom center;
+  background: #0a2224;
 }
 
 .ov-team-badge {
@@ -733,6 +732,7 @@ input[type="text"], input[type="number"], select {
   color: #ffffff;
   text-transform: uppercase;
   padding: 0 8px;
+  text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
