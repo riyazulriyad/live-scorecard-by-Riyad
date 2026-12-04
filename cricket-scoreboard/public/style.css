@@ -13,15 +13,6 @@
   --ov-scale: 1;
 }
 
-body.light-theme {
-  --bg-page: #eef4f5;
-  --bg-card: #ffffff;
-  --bg-card-inner: #f4f8f9;
-  --border-color: #cbd5e1;
-  --text-main: #0f172a;
-  --text-muted: #475569;
-}
-
 * {
   box-sizing: border-box;
   margin: 0;
@@ -52,6 +43,8 @@ body.is-overlay {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   position: sticky;
   top: 0;
   z-index: 50;
@@ -61,7 +54,6 @@ body.is-overlay {
   font-weight: 800;
   font-size: 18px;
   color: #34d399;
-  letter-spacing: 0.5px;
 }
 
 .brand-sub {
@@ -73,6 +65,7 @@ body.is-overlay {
 .topbar-actions {
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .btn-nav {
@@ -82,8 +75,20 @@ body.is-overlay {
   padding: 6px 12px;
   border-radius: 6px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
+}
+
+.btn-nav.btn-green {
+  background: #15803d;
+  border-color: #22c55e;
+  color: #fff;
+}
+
+.btn-nav.btn-blue {
+  background: #0369a1;
+  border-color: #38bdf8;
+  color: #fff;
 }
 
 .btn-nav.highlight {
@@ -128,6 +133,20 @@ body.is-overlay {
   color: #34d399;
   margin-bottom: 10px;
   text-transform: uppercase;
+}
+
+.switcher-box {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.switcher-box label {
+  font-size: 11px;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 /* ================= HERO SCORE CARD ================= */
@@ -287,7 +306,6 @@ body.is-overlay {
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
-  transition: 0.15s;
 }
 
 .ctrl-btn:hover {
@@ -348,12 +366,6 @@ body.is-overlay {
   font-size: 16px;
   font-weight: 800;
   cursor: pointer;
-  transition: transform 0.1s, background 0.15s;
-}
-
-.run-circle:hover {
-  transform: scale(1.08);
-  background: #14454a;
 }
 
 .run-circle.boundary {
@@ -513,7 +525,6 @@ input[type="text"], input[type="number"], select {
   margin-top: 5px;
 }
 
-/* Squad Manager */
 .add-player-box {
   display: grid;
   grid-template-columns: 1fr 1.6fr 0.7fr;
@@ -608,6 +619,10 @@ input[type="text"], input[type="number"], select {
   gap: 10px;
 }
 
+.form-grid.single-col {
+  grid-template-columns: 1fr;
+}
+
 .form-grid label {
   font-size: 11px;
   color: var(--text-muted);
@@ -679,12 +694,6 @@ input[type="text"], input[type="number"], select {
   border-radius: 30px;
   box-shadow: 0 6px 20px rgba(0,0,0,0.45);
   letter-spacing: 1.5px;
-  animation: popIn 0.25s ease-out;
-}
-
-@keyframes popIn {
-  from { transform: scale(0.7); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
 }
 
 .ov-popup-card {
@@ -700,7 +709,6 @@ input[type="text"], input[type="number"], select {
   font-size: 13px;
 }
 
-/* Slim Bottom Scorebar (Exact Broadcast Strip) */
 .ov-bottom-bar {
   width: 96%;
   max-width: 1180px;
@@ -725,7 +733,6 @@ input[type="text"], input[type="number"], select {
   color: #ffffff;
   text-transform: uppercase;
   padding: 0 8px;
-  text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -777,7 +784,6 @@ input[type="text"], input[type="number"], select {
   font-weight: 400;
 }
 
-/* Center White/Gold Score Pill */
 .ov-center-block {
   background: #f8fafc;
   color: #0f172a;
@@ -820,10 +826,8 @@ input[type="text"], input[type="number"], select {
   font-weight: 700;
   color: #475569;
   margin-top: 2px;
-  letter-spacing: 0.3px;
 }
 
-/* Bowler & Dots Block */
 .ov-bowler-block {
   background: #0a2224;
   color: #fff;
@@ -873,13 +877,3 @@ input[type="text"], input[type="number"], select {
 .ov-balls-dots .dot.four { background: #0284c7; border-color: #38bdf8; }
 .ov-balls-dots .dot.six { background: #16a34a; border-color: #4ade80; }
 .ov-balls-dots .dot.wicket { background: #dc2626; border-color: #f87171; }
-
-@media (max-width: 780px) {
-  .ov-bottom-bar {
-    grid-template-columns: 75px 1.3fr 1.1fr 1.2fr 75px;
-    height: 44px;
-  }
-  .ov-team-badge { font-size: 10px; }
-  .ov-batter-line, .ov-bowler-top { font-size: 10px; }
-  .ov-score-pill { font-size: 13px; }
-}
