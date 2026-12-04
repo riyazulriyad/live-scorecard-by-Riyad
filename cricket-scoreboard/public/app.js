@@ -36,6 +36,7 @@ const defaultState = {
 };
 
 let state = loadState();
+let eventTimer = null;
 
 function loadState() {
   try {
@@ -48,13 +49,17 @@ function loadState() {
 
 function saveAndSync() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  channel.postMessage(state);
+  try {
+    channel.postMessage(state);
+  } catch {}
   renderAll();
 }
 
 channel.onmessage = (e) => {
-  state = e.data;
-  renderAll();
+  if (e.data) {
+    state = e.data;
+    renderAll();
+  }
 };
 
 window.addEventListener('storage', (e) => {
@@ -64,14 +69,13 @@ window.addEventListener('storage', (e) => {
   }
 });
 
-// Detect Overlay Mode via ?overlay=1
 const isOverlayPage = new URLSearchParams(window.location.search).get('overlay') === '1';
 
 window.addEventListener('DOMContentLoaded', () => {
   if (isOverlayPage) {
     document.body.classList.add('is-overlay');
-    document.getElementById('control-app').classList.add('hidden');
-    document.getElementById('overlay-app').classList.remove('hidden');
+    document.getElementById('control-app')?.classList.add('hidden');
+    document.getElementById('overlay-app')?.classList.remove('hidden');
   }
   renderAll();
 });
@@ -90,14 +94,12 @@ function calcEcon(r, b) {
 }
 
 function syncCards() {
-  // Update striker & nonStriker inside battingCard
   [state.striker, state.nonStriker].forEach((b) => {
     const idx = state.battingCard.findIndex((x) => x.name === b.name);
     if (idx >= 0) state.battingCard[idx] = { ...b };
     else state.battingCard.push({ ...b });
   });
 
-  // Update bowler inside bowlingCard
   const bIdx = state.bowlingCard.findIndex((x) => x.name === state.bowler.name);
   if (bIdx >= 0) state.bowlingCard[bIdx] = { ...state.bowler };
   else state.bowlingCard.push({ ...state.bowler });
@@ -106,18 +108,23 @@ function syncCards() {
 function pushHistory() {
   const snapshot = JSON.stringify({ ...state, history: [] });
   state.history.push(snapshot);
-  if (state.history.length > 30) state.history.shift();
+  if (state.history.length > 40) state.history.shift();
 }
 
 // ================= SCORING ACTIONS =================
 function scoreBall(runValue) {
   pushHistory();
 
-  const isWide = document.getElementById('chk-wide').checked;
-  const isNoBall = document.getElementById('chk-noball').checked;
-  const isBye = document.getElementById('chk-bye').checked;
-  const isLegBye = document.getElementById('chk-legbye').checked;
-  const isWicket = document.getElementById('chk-wicket').checked;
+  // Clear previous over dots right when a new over begins
+  if (state.legalBalls > 0 && state.legalBalls % 6 === 0 && state.thisOver.length >= 6) {
+    state.thisOver = [];
+  }
+
+  const isWide = document.getElementById('chk-wide')?.checked || false;
+  const isNoBall = document.getElementById('chk-noball')?.checked || false;
+  const isBye = document.getElementById('chk-bye')?.checked || false;
+  const isLegBye = document.getElementById('chk-legbye')?.checked || false;
+  const isWicket = document.getElementById('chk-wicket')?.checked || false;
 
   let totalBallRuns = runValue;
   let legalDelivery = true;
@@ -142,7 +149,6 @@ function scoreBall(runValue) {
     }
     label = runValue > 0 ? `${runValue}nb` : 'nb';
   } else {
-    // Legal ball
     state.striker.balls += 1;
     if (isBye) {
       state.extras.b += runValue;
@@ -177,23 +183,17 @@ function scoreBall(runValue) {
 
   state.thisOver.push(label);
 
-  // Rotate strike on odd runs
   if (runValue % 2 === 1) {
     [state.striker, state.nonStriker] = [state.nonStriker, state.striker];
   }
 
-  // End of over rotation
   if (legalDelivery && state.legalBalls % 6 === 0) {
     [state.striker, state.nonStriker] = [state.nonStriker, state.striker];
-    setTimeout(() => {
-      state.thisOver = [];
-      saveAndSync();
-    }, 1800);
   }
 
-  // Reset checkboxes
   ['chk-wide', 'chk-noball', 'chk-bye', 'chk-legbye', 'chk-wicket'].forEach((id) => {
-    document.getElementById(id).checked = false;
+    const el = document.getElementById(id);
+    if (el) el.checked = false;
   });
 
   syncCards();
@@ -210,12 +210,14 @@ function scoreBall(runValue) {
 }
 
 function quickExtra(type) {
-  document.getElementById(`chk-${type}`).checked = true;
+  const el = document.getElementById(`chk-${type}`);
+  if (el) el.checked = true;
   scoreBall(0);
 }
 
 function scoreWicketDirect() {
-  document.getElementById('chk-wicket').checked = true;
+  const el = document.getElementById('chk-wicket');
+  if (el) el.checked = true;
   scoreBall(0);
 }
 
@@ -229,6 +231,7 @@ function undoLastBall() {
 
 function swapBatters() {
   [state.striker, state.nonStriker] = [state.nonStriker, state.striker];
+  syncCards();
   saveAndSync();
 }
 
@@ -296,6 +299,15 @@ function addSinglePlayer() {
   saveAndSync();
 }
 
+function removePlayerFromSquad(team, name) {
+  if (team === 'A') {
+    state.squadA = state.squadA.filter((p) => p !== name);
+  } else {
+    state.squadB = state.squadB.filter((p) => p !== name);
+  }
+  saveAndSync();
+}
+
 function assignFromSquad(team, name, role) {
   if (team === 'A') {
     const existing = state.battingCard.find((b) => b.name === name);
@@ -319,9 +331,10 @@ function setOverlayMode(mode, btn) {
 }
 
 function triggerEventBanner(text) {
+  if (eventTimer) clearTimeout(eventTimer);
   state.eventBanner = text;
   saveAndSync();
-  setTimeout(() => {
+  eventTimer = setTimeout(() => {
     state.eventBanner = '';
     saveAndSync();
   }, 3000);
@@ -353,8 +366,8 @@ function openOverlayWindow() {
 
 function copyOverlayLink() {
   const url = `${window.location.origin}${window.location.pathname}?overlay=1`;
-  navigator.clipboard.writeText(url);
-  alert('Overlay URL copied for OBS / vMix / Prism Live:\n' + url);
+  navigator.clipboard?.writeText(url);
+  alert('Overlay URL copied:\n' + url);
 }
 
 function toggleTheme() {
@@ -397,6 +410,13 @@ function renderAll() {
     document.getElementById('ui-match-info').textContent = `${state.matchInfo} • ${state.totalOvers} OVERS`;
     document.getElementById('ui-teams-title').textContent = `${state.teamA} vs ${state.teamB}`;
 
+    const strikerRow = document.getElementById('ui-striker-row');
+    const nonStrikerRow = document.getElementById('ui-nonstriker-row');
+    strikerRow.classList.add('active');
+    nonStrikerRow.classList.remove('active');
+    strikerRow.querySelector('.arrow').textContent = '▸';
+    nonStrikerRow.querySelector('.arrow').textContent = '';
+
     document.getElementById('ui-striker-name').textContent = state.striker.name.toUpperCase();
     document.getElementById('ui-striker-score').textContent = `${state.striker.runs} (${state.striker.balls})`;
     document.getElementById('ui-nonstriker-name').textContent = state.nonStriker.name.toUpperCase();
@@ -408,7 +428,6 @@ function renderAll() {
     document.getElementById('ui-bowler-name').textContent = state.bowler.name.toUpperCase();
     document.getElementById('ui-bowler-fig').textContent = `${state.bowler.wickets}-${state.bowler.runs} (${formatOvers(state.bowler.balls)})`;
 
-    // This Over Track
     const overTrack = document.getElementById('ui-this-over');
     if (state.thisOver.length === 0) {
       overTrack.innerHTML = '<span class="empty-note">No deliveries yet</span>';
@@ -424,7 +443,6 @@ function renderAll() {
         .join('');
     }
 
-    // Batting Table
     document.getElementById('ui-innings-table-title').textContent =
       `INNINGS — ${state.teamA.toUpperCase()} ${state.runs}/${state.wickets} (${oversStr})`;
 
@@ -448,7 +466,6 @@ function renderAll() {
     document.getElementById('ui-extras-line').textContent =
       `Extras: ${totalEx} (wd ${state.extras.wd}, nb ${state.extras.nb}, b ${state.extras.b}, lb ${state.extras.lb})`;
 
-    // Bowling Table
     document.getElementById('ui-bowling-tbody').innerHTML = state.bowlingCard
       .map((bw) => `<tr>
         <td><strong>${bw.name}</strong></td>
@@ -460,28 +477,40 @@ function renderAll() {
       </tr>`)
       .join('');
 
-    // Squad Lists
     document.getElementById('ui-squad-a-title').textContent = `${state.teamA} (${state.squadA.length})`;
     document.getElementById('ui-squad-b-title').textContent = `${state.teamB} (${state.squadB.length})`;
 
     document.getElementById('ui-squad-a-list').innerHTML = state.squadA
-      .map((p) => `<li>
-        <span>${p}</span>
-        <span class="squad-mini-actions">
-          <button onclick="assignFromSquad('A','${p.replace(/'/g, "\\'")}','striker')">S</button>
-          <button onclick="assignFromSquad('A','${p.replace(/'/g, "\\'")}','nonStriker')">NS</button>
-        </span>
-      </li>`)
+      .map((p) => {
+        const safe = p.replace(/'/g, "\\'");
+        return `<li>
+          <span>${p}</span>
+          <span class="squad-mini-actions">
+            <button onclick="assignFromSquad('A','${safe}','striker')">S</button>
+            <button onclick="assignFromSquad('A','${safe}','nonStriker')">NS</button>
+            <button class="del-btn" onclick="removePlayerFromSquad('A','${safe}')">×</button>
+          </span>
+        </li>`;
+      })
       .join('');
 
     document.getElementById('ui-squad-b-list').innerHTML = state.squadB
-      .map((p) => `<li>
-        <span>${p}</span>
-        <span class="squad-mini-actions">
-          <button onclick="assignFromSquad('B','${p.replace(/'/g, "\\'")}','bowler')">Bowl</button>
-        </span>
-      </li>`)
+      .map((p) => {
+        const safe = p.replace(/'/g, "\\'");
+        return `<li>
+          <span>${p}</span>
+          <span class="squad-mini-actions">
+            <button onclick="assignFromSquad('B','${safe}','bowler')">Bowl</button>
+            <button class="del-btn" onclick="removePlayerFromSquad('B','${safe}')">×</button>
+          </span>
+        </li>`;
+      })
       .join('');
+
+    const scaleSlider = document.getElementById('overlay-scale');
+    const scaleVal = document.getElementById('ui-scale-val');
+    if (scaleSlider) scaleSlider.value = state.overlayScale || 100;
+    if (scaleVal) scaleVal.textContent = `${state.overlayScale || 100}%`;
   }
 
   // ================= OVERLAY RENDERING =================
@@ -496,14 +525,12 @@ function renderAll() {
     bottomBar.classList.remove('hidden');
   }
 
-  // Team Badges & Codes
   document.getElementById('ov-team-a-badge').textContent = state.teamA.toUpperCase();
   document.getElementById('ov-team-b-badge').textContent = state.teamB.toUpperCase();
   const codeA = state.teamA.slice(0, 3).toUpperCase();
   const codeB = state.teamB.slice(0, 3).toUpperCase();
   document.getElementById('ov-vs-tag').textContent = `${codeA} v ${codeB}`;
 
-  // Batters
   document.getElementById('ov-striker-name').textContent = state.striker.name.toUpperCase();
   document.getElementById('ov-striker-runs').textContent = state.striker.runs;
   document.getElementById('ov-striker-balls').textContent = `(${state.striker.balls})`;
@@ -512,7 +539,6 @@ function renderAll() {
   document.getElementById('ov-nonstriker-runs').textContent = state.nonStriker.runs;
   document.getElementById('ov-nonstriker-balls').textContent = `(${state.nonStriker.balls})`;
 
-  // Score & Subtext
   document.getElementById('ov-score-pill').textContent = `${state.runs}-${state.wickets}`;
   document.getElementById('ov-overs-text').textContent = `${oversStr} (${state.totalOvers})`;
 
@@ -524,7 +550,6 @@ function renderAll() {
     document.getElementById('ov-center-sub').textContent = `CRR ${crr} • FOURS ${state.fours} • SIXES ${state.sixes}`;
   }
 
-  // Bowler & 6-Ball Dots
   document.getElementById('ov-bowler-name').textContent = state.bowler.name.toUpperCase();
   document.getElementById('ov-bowler-fig').textContent = `${state.bowler.wickets}-${state.bowler.runs} (${formatOvers(state.bowler.balls)})`;
 
@@ -541,7 +566,6 @@ function renderAll() {
     })
     .join('');
 
-  // Ticker & Event Pill
   const tickerBar = document.getElementById('ov-ticker-bar');
   if (state.tickerVisible && state.tickerText) {
     tickerBar.classList.remove('hidden');
@@ -558,7 +582,6 @@ function renderAll() {
     eventPill.classList.add('hidden');
   }
 
-  // Pop-up Overlay Modes
   if (['batting', 'bowling', 'teams', 'tourname', 'target'].includes(state.overlayMode)) {
     popupCard.classList.remove('hidden');
     if (state.overlayMode === 'tourname') {
