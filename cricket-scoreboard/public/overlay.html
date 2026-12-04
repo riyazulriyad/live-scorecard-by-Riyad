@@ -407,3 +407,67 @@ setInterval(updateScoreboard, 1000);
 
 </body>
 </html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Broadcast Overlay</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="is-overlay">
+  <div id="overlay-app" class="overlay-canvas">
+    <!-- Top Scrolling Ticker -->
+    <div id="ov-ticker-bar" class="ov-ticker hidden">
+      <span class="ov-ticker-tag">LIVE UPDATE</span>
+      <marquee id="ov-ticker-text" scrollamount="5"></marquee>
+    </div>
+
+    <!-- Event Flash Pill (FOUR / SIX / WICKET / FREE HIT) -->
+    <div id="ov-event-pill" class="ov-event-pill hidden">FOUR!</div>
+
+    <!-- Pop-up Cards (Batting / Bowling / Teams / Tournament / Target) -->
+    <div id="ov-popup-card" class="ov-popup-card hidden"></div>
+
+    <!-- Slim Bottom Score Bar -->
+    <div id="ov-bottom-bar" class="ov-bottom-bar">
+      <div class="ov-team-badge left" id="ov-team-a-badge">TEAM A</div>
+
+      <div class="ov-batters-block">
+        <div class="ov-batter-line striker">
+          <span class="ov-bat-name"><span class="ov-tri">▸</span> <span id="ov-striker-name">BATTER 1</span></span>
+          <span class="ov-bat-stats"><strong id="ov-striker-runs">0</strong> <small id="ov-striker-balls">(0)</small></span>
+        </div>
+        <div class="ov-batter-line non-striker">
+          <span class="ov-bat-name"><span class="ov-tri"></span> <span id="ov-nonstriker-name">BATTER 2</span></span>
+          <span class="ov-bat-stats"><strong id="ov-nonstriker-runs">0</strong> <small id="ov-nonstriker-balls">(0)</small></span>
+        </div>
+      </div>
+
+      <div class="ov-center-block">
+        <div class="ov-center-top">
+          <span class="ov-vs-tag" id="ov-vs-tag">TMA v TMB</span>
+          <span class="ov-score-pill" id="ov-score-pill">0-0</span>
+          <span class="ov-overs-text" id="ov-overs-text">0.0 (20)</span>
+        </div>
+        <div class="ov-center-sub" id="ov-center-sub">CRR 0.00 • FOURS 0 • SIXES 0</div>
+      </div>
+
+      <div class="ov-bowler-block">
+        <div class="ov-bowler-top">
+          <span class="ov-bowler-name" id="ov-bowler-name">BOWLER 1</span>
+          <span class="ov-bowler-fig" id="ov-bowler-fig">0-0 (0.0)</span>
+        </div>
+        <div class="ov-balls-dots" id="ov-balls-dots">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+        </div>
+      </div>
+
+      <div class="ov-team-badge right" id="ov-team-b-badge">TEAM B</div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
