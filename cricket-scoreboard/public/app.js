@@ -1,417 +1,580 @@
+const STORAGE_KEY = 'scorecast_live_state_v1';
+const channel = new BroadcastChannel('scorecast_sync');
 
-import {
-  freshMatch,
-  setupMatch,
-  applyBall,
-  undoLast,
-  startNextInnings,
-  replaceBatter,
-  changeBowler,
-  oversText
-} from './engine.js';
+const defaultState = {
+  tourName: 'MANIKGONJ TAPE BALL PREMIER LEAGUE',
+  matchInfo: 'MATCH 1 • GROUP STAGE',
+  teamA: 'Bangladesh',
+  teamB: 'India',
+  totalOvers: 2,
+  target: 0,
+  runs: 0,
+  wickets: 0,
+  legalBalls: 0,
+  fours: 0,
+  sixes: 0,
+  extras: { wd: 0, nb: 0, b: 0, lb: 0 },
+  striker: { name: 'Soumya Sarkar', runs: 0, balls: 0, fours: 0, sixes: 0, out: false },
+  nonStriker: { name: 'Tamim Iqbal', runs: 0, balls: 0, fours: 0, sixes: 0, out: false },
+  bowler: { name: 'Ashish Nehra', balls: 0, maidens: 0, runs: 0, wickets: 0 },
+  battingCard: [
+    { name: 'Soumya Sarkar', runs: 0, balls: 0, fours: 0, sixes: 0, out: false },
+    { name: 'Tamim Iqbal', runs: 0, balls: 0, fours: 0, sixes: 0, out: false }
+  ],
+  bowlingCard: [
+    { name: 'Ashish Nehra', balls: 0, maidens: 0, runs: 0, wickets: 0 }
+  ],
+  squadA: ['Tamim Iqbal', 'Soumya Sarkar', 'Sabbir Rahman', 'Mushfiqur Rahim', 'Shakib Al Hasan', 'Mahmudullah Riyad'],
+  squadB: ['Virender Sehwag', 'Sachin Tendulkar', 'Gautam Gambhir', 'Virat Kohli', 'Yuvraj Singh', 'MS Dhoni', 'Ashish Nehra'],
+  thisOver: [],
+  history: [],
+  overlayMode: 'scorebar',
+  overlayScale: 100,
+  tickerText: '',
+  tickerVisible: false,
+  eventBanner: ''
+};
 
-const $ = id => document.getElementById(id);
-const KEY = 'scorecast-match-v1';
+let state = loadState();
 
-let state = load();
-let syncQueue = Promise.resolve();
-let syncVersion = 0;
-
-function load() {
+function loadState() {
   try {
-    return JSON.parse(localStorage.getItem(KEY)) || freshMatch();
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return saved ? { ...defaultState, ...JSON.parse(saved) } : structuredClone(defaultState);
   } catch {
-    return freshMatch();
+    return structuredClone(defaultState);
   }
 }
 
-function syncServer() {
-  const version = ++syncVersion;
-  const snapshot = JSON.stringify(state);
-
-  syncQueue = syncQueue
-    .catch(() => {})
-    .then(async () => {
-      const response = await fetch('/api/state', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        cache: 'no-store',
-        body: snapshot
-      });
-
-      if (!response.ok) {
-        throw new Error(`Server sync failed: ${response.status}`);
-      }
-
-      const result = await response.json();
-
-      console.log('Server sync successful:', version, result);
-
-      return result;
-    });
-
-  return syncQueue;
+function saveAndSync() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  channel.postMessage(state);
+  renderAll();
 }
 
-function save() {
-  localStorage.setItem(KEY, JSON.stringify(state));
-  localStorage.setItem(KEY + '-ping', String(Date.now()));
+channel.onmessage = (e) => {
+  state = e.data;
+  renderAll();
+};
 
-  render();
+window.addEventListener('storage', (e) => {
+  if (e.key === STORAGE_KEY && e.newValue) {
+    state = JSON.parse(e.newValue);
+    renderAll();
+  }
+});
 
-  syncServer().catch(error => {
-    console.error('Score sync error:', error);
-    $('match-status').textContent = 'SYNC ERROR';
+// Detect Overlay Mode via ?overlay=1
+const isOverlayPage = new URLSearchParams(window.location.search).get('overlay') === '1';
+
+window.addEventListener('DOMContentLoaded', () => {
+  if (isOverlayPage) {
+    document.body.classList.add('is-overlay');
+    document.getElementById('control-app').classList.add('hidden');
+    document.getElementById('overlay-app').classList.remove('hidden');
+  }
+  renderAll();
+});
+
+// ================= HELPER FORMATTING =================
+function formatOvers(balls) {
+  return `${Math.floor(balls / 6)}.${balls % 6}`;
+}
+
+function calcStrikeRate(r, b) {
+  return b === 0 ? '0.0' : ((r / b) * 100).toFixed(1);
+}
+
+function calcEcon(r, b) {
+  return b === 0 ? '0.00' : (r / (b / 6)).toFixed(2);
+}
+
+function syncCards() {
+  // Update striker & nonStriker inside battingCard
+  [state.striker, state.nonStriker].forEach((b) => {
+    const idx = state.battingCard.findIndex((x) => x.name === b.name);
+    if (idx >= 0) state.battingCard[idx] = { ...b };
+    else state.battingCard.push({ ...b });
   });
+
+  // Update bowler inside bowlingCard
+  const bIdx = state.bowlingCard.findIndex((x) => x.name === state.bowler.name);
+  if (bIdx >= 0) state.bowlingCard[bIdx] = { ...state.bowler };
+  else state.bowlingCard.push({ ...state.bowler });
 }
 
-function esc(value = '') {
-  return String(value).replace(/[&<>"']/g, c => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;'
-  }[c]));
+function pushHistory() {
+  const snapshot = JSON.stringify({ ...state, history: [] });
+  state.history.push(snapshot);
+  if (state.history.length > 30) state.history.shift();
 }
 
-function playerOptions(team, selected) {
-  return (team?.players || []).map(player =>
-    `<option value="${esc(player)}" ${player === selected ? 'selected' : ''}>${esc(player)}</option>`
-  ).join('');
+// ================= SCORING ACTIONS =================
+function scoreBall(runValue) {
+  pushHistory();
+
+  const isWide = document.getElementById('chk-wide').checked;
+  const isNoBall = document.getElementById('chk-noball').checked;
+  const isBye = document.getElementById('chk-bye').checked;
+  const isLegBye = document.getElementById('chk-legbye').checked;
+  const isWicket = document.getElementById('chk-wicket').checked;
+
+  let totalBallRuns = runValue;
+  let legalDelivery = true;
+  let label = `${runValue}`;
+
+  if (isWide) {
+    totalBallRuns += 1;
+    state.extras.wd += 1 + runValue;
+    legalDelivery = false;
+    label = runValue > 0 ? `${runValue}wd` : 'wd';
+  } else if (isNoBall) {
+    totalBallRuns += 1;
+    state.extras.nb += 1;
+    legalDelivery = false;
+    if (!isBye && !isLegBye) {
+      state.striker.runs += runValue;
+      if (runValue === 4) { state.striker.fours++; state.fours++; }
+      if (runValue === 6) { state.striker.sixes++; state.sixes++; }
+    } else {
+      if (isBye) state.extras.b += runValue;
+      if (isLegBye) state.extras.lb += runValue;
+    }
+    label = runValue > 0 ? `${runValue}nb` : 'nb';
+  } else {
+    // Legal ball
+    state.striker.balls += 1;
+    if (isBye) {
+      state.extras.b += runValue;
+      label = `${runValue}b`;
+    } else if (isLegBye) {
+      state.extras.lb += runValue;
+      label = `${runValue}lb`;
+    } else {
+      state.striker.runs += runValue;
+      if (runValue === 4) { state.striker.fours++; state.fours++; }
+      if (runValue === 6) { state.striker.sixes++; state.sixes++; }
+    }
+  }
+
+  state.runs += totalBallRuns;
+
+  if (!isBye && !isLegBye) {
+    state.bowler.runs += totalBallRuns;
+  }
+
+  if (legalDelivery) {
+    state.legalBalls += 1;
+    state.bowler.balls += 1;
+  }
+
+  if (isWicket) {
+    state.wickets += 1;
+    state.striker.out = true;
+    if (!isWide) state.bowler.wickets += 1;
+    label = 'W';
+  }
+
+  state.thisOver.push(label);
+
+  // Rotate strike on odd runs
+  if (runValue % 2 === 1) {
+    [state.striker, state.nonStriker] = [state.nonStriker, state.striker];
+  }
+
+  // End of over rotation
+  if (legalDelivery && state.legalBalls % 6 === 0) {
+    [state.striker, state.nonStriker] = [state.nonStriker, state.striker];
+    setTimeout(() => {
+      state.thisOver = [];
+      saveAndSync();
+    }, 1800);
+  }
+
+  // Reset checkboxes
+  ['chk-wide', 'chk-noball', 'chk-bye', 'chk-legbye', 'chk-wicket'].forEach((id) => {
+    document.getElementById(id).checked = false;
+  });
+
+  syncCards();
+  saveAndSync();
+
+  if (isWicket) {
+    triggerEventBanner('WICKET!');
+    promptNewBatter('striker');
+  } else if (runValue === 4 && !isBye && !isLegBye) {
+    triggerEventBanner('FOUR!');
+  } else if (runValue === 6 && !isBye && !isLegBye) {
+    triggerEventBanner('SIX!');
+  }
 }
 
-function fmtBat(player) {
-  if (!player) return '—';
-
-  const sr = player.balls
-    ? (player.runs / player.balls * 100).toFixed(1)
-    : '0.0';
-
-  return `${player.runs} runs · ${player.balls} balls · 4s ${player.fours} · 6s ${player.sixes} · SR ${sr}`;
+function quickExtra(type) {
+  document.getElementById(`chk-${type}`).checked = true;
+  scoreBall(0);
 }
 
-function fmtBowl(player) {
-  if (!player) return '—';
-
-  const economy = player.balls
-    ? (player.runs / (player.balls / 6)).toFixed(2)
-    : '0.00';
-
-  return `${oversText(player.balls)} overs · ${player.runs} runs · ${player.wickets} wickets · Econ ${economy}`;
+function scoreWicketDirect() {
+  document.getElementById('chk-wicket').checked = true;
+  scoreBall(0);
 }
 
-function render() {
-  const batting = state.teams[state.battingTeam];
-  const bowling = state.teams[state.bowlingTeam];
+function undoLastBall() {
+  if (!state.history.length) return alert('Nothing to undo!');
+  const prev = JSON.parse(state.history.pop());
+  prev.history = state.history;
+  state = prev;
+  saveAndSync();
+}
 
-  if (!batting || !bowling) return;
+function swapBatters() {
+  [state.striker, state.nonStriker] = [state.nonStriker, state.striker];
+  saveAndSync();
+}
 
-  $('match-title').textContent = state.matchTitle;
-  $('score').textContent = `${state.score}/${state.wickets}`;
+function promptNewBatter(slot) {
+  const name = prompt(`Enter new ${slot === 'striker' ? 'Striker' : 'Non-Striker'} name:`);
+  if (!name || !name.trim()) return;
+  const clean = name.trim();
+  const existing = state.battingCard.find((b) => b.name.toLowerCase() === clean.toLowerCase());
+  const batterObj = existing
+    ? { ...existing, out: false }
+    : { name: clean, runs: 0, balls: 0, fours: 0, sixes: 0, out: false };
 
-  $('overs').textContent =
-    `${oversText(state.legalBalls)} / ${state.oversLimit || '∞'}`;
+  if (slot === 'striker') state.striker = batterObj;
+  else state.nonStriker = batterObj;
 
-  $('batting-name').textContent = batting.name;
-  $('bowling-name').textContent = bowling.name;
+  if (!state.squadA.includes(clean)) state.squadA.push(clean);
+  syncCards();
+  saveAndSync();
+}
 
-  $('target-line').textContent = state.target
-    ? `Target ${state.target} · Need ${Math.max(0, state.target - state.score)} runs`
-    : 'First innings';
+function promptNewBowler() {
+  const name = prompt('Enter new Bowler name:');
+  if (!name || !name.trim()) return;
+  const clean = name.trim();
+  const existing = state.bowlingCard.find((b) => b.name.toLowerCase() === clean.toLowerCase());
+  state.bowler = existing ? { ...existing } : { name: clean, balls: 0, maidens: 0, runs: 0, wickets: 0 };
+  if (!state.squadB.includes(clean)) state.squadB.push(clean);
+  syncCards();
+  saveAndSync();
+}
 
-  $('striker-select').innerHTML =
-    playerOptions(batting, state.striker);
+function endInnings() {
+  if (!confirm('Start 2nd Innings? Current runs + 1 will be set as Target.')) return;
+  state.target = state.runs + 1;
+  [state.teamA, state.teamB] = [state.teamB, state.teamA];
+  [state.squadA, state.squadB] = [state.squadB, state.squadA];
+  state.runs = 0;
+  state.wickets = 0;
+  state.legalBalls = 0;
+  state.fours = 0;
+  state.sixes = 0;
+  state.extras = { wd: 0, nb: 0, b: 0, lb: 0 };
+  state.thisOver = [];
+  state.striker = { name: state.squadA[0] || 'Batter 1', runs: 0, balls: 0, fours: 0, sixes: 0, out: false };
+  state.nonStriker = { name: state.squadA[1] || 'Batter 2', runs: 0, balls: 0, fours: 0, sixes: 0, out: false };
+  state.bowler = { name: state.squadB[0] || 'Bowler 1', balls: 0, maidens: 0, runs: 0, wickets: 0 };
+  state.battingCard = [{ ...state.striker }, { ...state.nonStriker }];
+  state.bowlingCard = [{ ...state.bowler }];
+  saveAndSync();
+}
 
-  $('non-select').innerHTML =
-    playerOptions(batting, state.nonStriker);
+// ================= PLAYER MANAGEMENT =================
+function addSinglePlayer() {
+  const team = document.getElementById('select-player-team').value;
+  const input = document.getElementById('input-player-name');
+  const name = input.value.trim();
+  if (!name) return;
 
-  $('bowler-select').innerHTML =
-    playerOptions(bowling, state.currentBowler);
+  if (team === 'A') {
+    if (!state.squadA.includes(name)) state.squadA.push(name);
+  } else {
+    if (!state.squadB.includes(name)) state.squadB.push(name);
+  }
+  input.value = '';
+  saveAndSync();
+}
 
-  $('striker-stats').textContent =
-    fmtBat(state.batters[state.striker]);
+function assignFromSquad(team, name, role) {
+  if (team === 'A') {
+    const existing = state.battingCard.find((b) => b.name === name);
+    const obj = existing ? { ...existing, out: false } : { name, runs: 0, balls: 0, fours: 0, sixes: 0, out: false };
+    if (role === 'striker') state.striker = obj;
+    else state.nonStriker = obj;
+  } else {
+    const existing = state.bowlingCard.find((b) => b.name === name);
+    state.bowler = existing ? { ...existing } : { name, balls: 0, maidens: 0, runs: 0, wickets: 0 };
+  }
+  syncCards();
+  saveAndSync();
+}
 
-  $('non-stats').textContent =
-    fmtBat(state.batters[state.nonStriker]);
+// ================= OVERLAY & DISPLAY CONTROLS =================
+function setOverlayMode(mode, btn) {
+  state.overlayMode = mode;
+  document.querySelectorAll('.disp-btn').forEach((b) => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  saveAndSync();
+}
 
-  $('bowler-stats').textContent =
-    fmtBowl(state.bowlers[state.currentBowler]);
+function triggerEventBanner(text) {
+  state.eventBanner = text;
+  saveAndSync();
+  setTimeout(() => {
+    state.eventBanner = '';
+    saveAndSync();
+  }, 3000);
+}
 
-  $('batting-table').innerHTML =
-    Object.values(state.batters).map(player => `
-      <tr>
-        <td>${esc(player.name)} ${player.out ? '✕' : ''}</td>
-        <td>${player.runs}</td>
-        <td>${player.balls}</td>
-        <td>${player.fours}</td>
-        <td>${player.sixes}</td>
-        <td>${player.balls ? (player.runs / player.balls * 100).toFixed(1) : '0.0'}</td>
-      </tr>
-    `).join('') || '<tr><td colspan="6">No batting data</td></tr>';
+function showTicker() {
+  const val = document.getElementById('input-ticker').value.trim();
+  if (!val) return;
+  state.tickerText = val;
+  state.tickerVisible = true;
+  saveAndSync();
+}
 
-  $('bowling-table').innerHTML =
-    Object.values(state.bowlers).map(player => `
-      <tr>
-        <td>${esc(player.name)}</td>
-        <td>${oversText(player.balls)}</td>
-        <td>${player.runs}</td>
-        <td>${player.wickets}</td>
-        <td>${player.balls ? (player.runs / (player.balls / 6)).toFixed(2) : '0.00'}</td>
-      </tr>
-    `).join('') || '<tr><td colspan="5">No bowling data</td></tr>';
+function hideTicker() {
+  state.tickerVisible = false;
+  saveAndSync();
+}
 
-  $('recent').innerHTML = state.history
-    .slice(-8)
-    .reverse()
-    .map(item =>
-      `<span class="ball-chip">${esc(item.description)}</span>`
-    )
-    .join('') || '<span class="muted">No balls yet</span>';
+function updateOverlayScale(val) {
+  state.overlayScale = Number(val);
+  document.getElementById('ui-scale-val').textContent = `${val}%`;
+  saveAndSync();
+}
 
-  $('last-event').textContent = state.lastEvent;
+function openOverlayWindow() {
+  const url = `${window.location.origin}${window.location.pathname}?overlay=1`;
+  window.open(url, 'ScoreCastOverlay', 'width=1200,height=220');
+}
 
-  $('undo').disabled = !state.history.length;
+function copyOverlayLink() {
+  const url = `${window.location.origin}${window.location.pathname}?overlay=1`;
+  navigator.clipboard.writeText(url);
+  alert('Overlay URL copied for OBS / vMix / Prism Live:\n' + url);
+}
 
-  $('next-innings').hidden =
-    !(state.inningsComplete && state.inningsNo === 1);
+function toggleTheme() {
+  document.body.classList.toggle('light-theme');
+}
 
-  $('match-status').textContent = state.matchComplete
-    ? 'MATCH COMPLETE'
-    : state.inningsComplete
-      ? 'INNINGS COMPLETE'
-      : 'LIVE';
+// ================= SETUP MODAL =================
+function openSetupModal() {
+  document.getElementById('set-tour').value = state.tourName;
+  document.getElementById('set-match-info').value = state.matchInfo;
+  document.getElementById('set-team-a').value = state.teamA;
+  document.getElementById('set-team-b').value = state.teamB;
+  document.getElementById('set-overs').value = state.totalOvers;
+  document.getElementById('set-target').value = state.target;
+  document.getElementById('setup-modal').classList.remove('hidden');
+}
 
-  $('new-batter').innerHTML =
-    '<option value="">Select incoming batter</option>' +
-    batting.players
-      .filter(player =>
-        player !== state.striker &&
-        player !== state.nonStriker &&
-        !state.batters[player]?.out
-      )
-      .map(player =>
-        `<option value="${esc(player)}">${esc(player)}</option>`
-      )
+function closeSetupModal() {
+  document.getElementById('setup-modal').classList.add('hidden');
+}
+
+function saveMatchSetup() {
+  state.tourName = document.getElementById('set-tour').value.trim() || state.tourName;
+  state.matchInfo = document.getElementById('set-match-info').value.trim() || state.matchInfo;
+  state.teamA = document.getElementById('set-team-a').value.trim() || state.teamA;
+  state.teamB = document.getElementById('set-team-b').value.trim() || state.teamB;
+  state.totalOvers = Number(document.getElementById('set-overs').value) || 2;
+  state.target = Number(document.getElementById('set-target').value) || 0;
+  closeSetupModal();
+  saveAndSync();
+}
+
+// ================= RENDER ENGINE =================
+function renderAll() {
+  const oversStr = formatOvers(state.legalBalls);
+  const crr = calcEcon(state.runs, state.legalBalls);
+
+  if (!isOverlayPage) {
+    document.getElementById('ui-tour-name').textContent = state.tourName;
+    document.getElementById('ui-match-info').textContent = `${state.matchInfo} • ${state.totalOvers} OVERS`;
+    document.getElementById('ui-teams-title').textContent = `${state.teamA} vs ${state.teamB}`;
+
+    document.getElementById('ui-striker-name').textContent = state.striker.name.toUpperCase();
+    document.getElementById('ui-striker-score').textContent = `${state.striker.runs} (${state.striker.balls})`;
+    document.getElementById('ui-nonstriker-name').textContent = state.nonStriker.name.toUpperCase();
+    document.getElementById('ui-nonstriker-score').textContent = `${state.nonStriker.runs} (${state.nonStriker.balls})`;
+
+    document.getElementById('ui-main-score').textContent = `${state.runs} - ${state.wickets}`;
+    document.getElementById('ui-main-overs').textContent = `${oversStr} / ${state.totalOvers} ov`;
+
+    document.getElementById('ui-bowler-name').textContent = state.bowler.name.toUpperCase();
+    document.getElementById('ui-bowler-fig').textContent = `${state.bowler.wickets}-${state.bowler.runs} (${formatOvers(state.bowler.balls)})`;
+
+    // This Over Track
+    const overTrack = document.getElementById('ui-this-over');
+    if (state.thisOver.length === 0) {
+      overTrack.innerHTML = '<span class="empty-note">No deliveries yet</span>';
+    } else {
+      overTrack.innerHTML = state.thisOver
+        .map((b) => {
+          let cls = 'ball-chip';
+          if (b === '4') cls += ' four';
+          if (b === '6') cls += ' six';
+          if (b === 'W') cls += ' wicket';
+          return `<span class="${cls}">${b}</span>`;
+        })
+        .join('');
+    }
+
+    // Batting Table
+    document.getElementById('ui-innings-table-title').textContent =
+      `INNINGS — ${state.teamA.toUpperCase()} ${state.runs}/${state.wickets} (${oversStr})`;
+
+    document.getElementById('ui-batting-tbody').innerHTML = state.battingCard
+      .map((b) => {
+        const isCurrent = b.name === state.striker.name || b.name === state.nonStriker.name;
+        const star = b.name === state.striker.name ? ' *' : '';
+        return `<tr>
+          <td><strong>${b.name}${star}</strong></td>
+          <td>${b.out ? 'out' : isCurrent ? 'not out' : 'yet to bat'}</td>
+          <td><strong>${b.runs}</strong></td>
+          <td>${b.balls}</td>
+          <td>${b.fours}</td>
+          <td>${b.sixes}</td>
+          <td>${calcStrikeRate(b.runs, b.balls)}</td>
+        </tr>`;
+      })
       .join('');
-}
 
-function act(type, runs = 0, extra = {}) {
-  try {
-    const oldOver = Math.floor(state.legalBalls / 6);
-    const oldBowler = state.currentBowler;
+    const totalEx = state.extras.wd + state.extras.nb + state.extras.b + state.extras.lb;
+    document.getElementById('ui-extras-line').textContent =
+      `Extras: ${totalEx} (wd ${state.extras.wd}, nb ${state.extras.nb}, b ${state.extras.b}, lb ${state.extras.lb})`;
 
-    state = applyBall(state, { type, runs, ...extra });
-    save();
+    // Bowling Table
+    document.getElementById('ui-bowling-tbody').innerHTML = state.bowlingCard
+      .map((bw) => `<tr>
+        <td><strong>${bw.name}</strong></td>
+        <td>${formatOvers(bw.balls)}</td>
+        <td>${bw.maidens}</td>
+        <td>${bw.runs}</td>
+        <td><strong>${bw.wickets}</strong></td>
+        <td>${calcEcon(bw.runs, bw.balls)}</td>
+      </tr>`)
+      .join('');
 
-    const newOver = Math.floor(state.legalBalls / 6);
+    // Squad Lists
+    document.getElementById('ui-squad-a-title').textContent = `${state.teamA} (${state.squadA.length})`;
+    document.getElementById('ui-squad-b-title').textContent = `${state.teamB} (${state.squadB.length})`;
 
-    if (newOver > oldOver && !state.inningsComplete) {
-      const choices = state.teams[state.bowlingTeam].players
-        .filter(player => player !== oldBowler);
+    document.getElementById('ui-squad-a-list').innerHTML = state.squadA
+      .map((p) => `<li>
+        <span>${p}</span>
+        <span class="squad-mini-actions">
+          <button onclick="assignFromSquad('A','${p.replace(/'/g, "\\'")}','striker')">S</button>
+          <button onclick="assignFromSquad('A','${p.replace(/'/g, "\\'")}','nonStriker')">NS</button>
+        </span>
+      </li>`)
+      .join('');
 
-      const picked = prompt(
-        `Over complete. Choose next bowler:\n${choices.join(', ')}`,
-        choices[0] || ''
-      );
+    document.getElementById('ui-squad-b-list').innerHTML = state.squadB
+      .map((p) => `<li>
+        <span>${p}</span>
+        <span class="squad-mini-actions">
+          <button onclick="assignFromSquad('B','${p.replace(/'/g, "\\'")}','bowler')">Bowl</button>
+        </span>
+      </li>`)
+      .join('');
+  }
 
-      if (picked && choices.includes(picked)) {
-        state = changeBowler(state, picked);
-        save();
-      }
+  // ================= OVERLAY RENDERING =================
+  document.documentElement.style.setProperty('--ov-scale', (state.overlayScale || 100) / 100);
+
+  const bottomBar = document.getElementById('ov-bottom-bar');
+  const popupCard = document.getElementById('ov-popup-card');
+
+  if (state.overlayMode === 'blank') {
+    bottomBar.classList.add('hidden');
+  } else {
+    bottomBar.classList.remove('hidden');
+  }
+
+  // Team Badges & Codes
+  document.getElementById('ov-team-a-badge').textContent = state.teamA.toUpperCase();
+  document.getElementById('ov-team-b-badge').textContent = state.teamB.toUpperCase();
+  const codeA = state.teamA.slice(0, 3).toUpperCase();
+  const codeB = state.teamB.slice(0, 3).toUpperCase();
+  document.getElementById('ov-vs-tag').textContent = `${codeA} v ${codeB}`;
+
+  // Batters
+  document.getElementById('ov-striker-name').textContent = state.striker.name.toUpperCase();
+  document.getElementById('ov-striker-runs').textContent = state.striker.runs;
+  document.getElementById('ov-striker-balls').textContent = `(${state.striker.balls})`;
+
+  document.getElementById('ov-nonstriker-name').textContent = state.nonStriker.name.toUpperCase();
+  document.getElementById('ov-nonstriker-runs').textContent = state.nonStriker.runs;
+  document.getElementById('ov-nonstriker-balls').textContent = `(${state.nonStriker.balls})`;
+
+  // Score & Subtext
+  document.getElementById('ov-score-pill').textContent = `${state.runs}-${state.wickets}`;
+  document.getElementById('ov-overs-text').textContent = `${oversStr} (${state.totalOvers})`;
+
+  if (state.target > 0) {
+    const need = Math.max(0, state.target - state.runs);
+    const remBalls = Math.max(0, state.totalOvers * 6 - state.legalBalls);
+    document.getElementById('ov-center-sub').textContent = `TARGET ${state.target} • NEED ${need} OFF ${remBalls} BALLS`;
+  } else {
+    document.getElementById('ov-center-sub').textContent = `CRR ${crr} • FOURS ${state.fours} • SIXES ${state.sixes}`;
+  }
+
+  // Bowler & 6-Ball Dots
+  document.getElementById('ov-bowler-name').textContent = state.bowler.name.toUpperCase();
+  document.getElementById('ov-bowler-fig').textContent = `${state.bowler.wickets}-${state.bowler.runs} (${formatOvers(state.bowler.balls)})`;
+
+  const dotsContainer = document.getElementById('ov-balls-dots');
+  const slots = Array.from({ length: 6 }, (_, i) => state.thisOver[i] || '');
+  dotsContainer.innerHTML = slots
+    .map((val) => {
+      if (!val) return `<span class="dot"></span>`;
+      let cls = 'dot filled';
+      if (val === '4') cls += ' four';
+      if (val === '6') cls += ' six';
+      if (val === 'W') cls += ' wicket';
+      return `<span class="${cls}">${val}</span>`;
+    })
+    .join('');
+
+  // Ticker & Event Pill
+  const tickerBar = document.getElementById('ov-ticker-bar');
+  if (state.tickerVisible && state.tickerText) {
+    tickerBar.classList.remove('hidden');
+    document.getElementById('ov-ticker-text').textContent = state.tickerText;
+  } else {
+    tickerBar.classList.add('hidden');
+  }
+
+  const eventPill = document.getElementById('ov-event-pill');
+  if (state.eventBanner) {
+    eventPill.textContent = state.eventBanner;
+    eventPill.classList.remove('hidden');
+  } else {
+    eventPill.classList.add('hidden');
+  }
+
+  // Pop-up Overlay Modes
+  if (['batting', 'bowling', 'teams', 'tourname', 'target'].includes(state.overlayMode)) {
+    popupCard.classList.remove('hidden');
+    if (state.overlayMode === 'tourname') {
+      popupCard.innerHTML = `<div style="text-align:center"><strong style="color:#facc15;font-size:16px">${state.tourName}</strong><div>${state.matchInfo} — ${state.teamA} vs ${state.teamB}</div></div>`;
+    } else if (state.overlayMode === 'target') {
+      popupCard.innerHTML = `<div style="text-align:center"><strong>${state.target > 0 ? `TARGET: ${state.target} RUNS` : `1ST INNINGS • CRR: ${crr}`}</strong></div>`;
+    } else if (state.overlayMode === 'batting') {
+      popupCard.innerHTML = `<strong>${state.teamA.toUpperCase()} BATTING</strong><br>` +
+        state.battingCard.map((b) => `${b.name}: <b>${b.runs}</b> (${b.balls})`).join(' &nbsp;|&nbsp; ');
+    } else if (state.overlayMode === 'bowling') {
+      popupCard.innerHTML = `<strong>${state.teamB.toUpperCase()} BOWLING</strong><br>` +
+        state.bowlingCard.map((bw) => `${bw.name}: <b>${bw.wickets}-${bw.runs}</b> (${formatOvers(bw.balls)})`).join(' &nbsp;|&nbsp; ');
+    } else if (state.overlayMode === 'teams') {
+      popupCard.innerHTML = `<strong>${state.teamA}:</strong> ${state.squadA.join(', ')}<br><strong>${state.teamB}:</strong> ${state.squadB.join(', ')}`;
     }
-  } catch (error) {
-    alert(error.message);
-  }
-}
-
-$('setup-form').addEventListener('submit', event => {
-  event.preventDefault();
-
-  try {
-    const read = id =>
-      $(id).value.split('\n').map(x => x.trim()).filter(Boolean);
-
-    state = setupMatch(freshMatch(), {
-      matchTitle: $('setup-title').value,
-      oversLimit: $('setup-overs').value,
-      teams: [
-        {
-          name: $('team-a').value,
-          players: read('players-a')
-        },
-        {
-          name: $('team-b').value,
-          players: read('players-b')
-        }
-      ]
-    });
-
-    save();
-    $('setup-dialog').close();
-  } catch (error) {
-    alert(error.message);
-  }
-});
-
-document.querySelectorAll('[data-run]').forEach(button => {
-  button.addEventListener('click', () => {
-    act('run', Number(button.dataset.run));
-  });
-});
-
-document.querySelectorAll('[data-extra]').forEach(button => {
-  button.addEventListener('click', () => {
-    const type = button.dataset.extra;
-    let runs = 0;
-
-    if (type === 'wide' || type === 'noball') {
-      const answer = prompt('Additional runs after penalty:', '0');
-
-      if (answer === null) return;
-
-      runs = Number(answer);
-
-      if (!Number.isFinite(runs) || runs < 0) return;
-    }
-
-    act(type, runs);
-  });
-});
-
-$('wicket').addEventListener('click', () => {
-  const dismissal = prompt(
-    'Dismissal: Bowled, Caught, LBW, Run Out, Stumped, Hit Wicket',
-    'Bowled'
-  );
-
-  if (!dismissal) return;
-
-  const newBatter = $('new-batter').value;
-
-  if (!newBatter) {
-    alert('আগে incoming batter নির্বাচন করুন।');
-    return;
-  }
-
-  const outBatter = confirm(
-    'Striker out? OK = Striker, Cancel = Non-striker'
-  ) ? 'striker' : 'nonStriker';
-
-  let completedRuns = 0;
-
-  if (dismissal.toLowerCase() === 'run out') {
-    completedRuns = Number(
-      prompt('Completed runs before run out?', '0')
-    ) || 0;
-  }
-
-  act('wicket', 0, {
-    dismissal: dismissal === 'Run Out' ? 'Run Out' : dismissal,
-    outBatter,
-    newBatter,
-    completedRuns
-  });
-});
-
-$('undo').addEventListener('click', () => {
-  state = undoLast(state);
-  save();
-});
-
-$('striker-select').addEventListener('change', event => {
-  try {
-    state = replaceBatter(state, 'striker', event.target.value);
-    save();
-  } catch (error) {
-    alert(error.message);
-  }
-});
-
-$('non-select').addEventListener('change', event => {
-  try {
-    state = replaceBatter(state, 'nonStriker', event.target.value);
-    save();
-  } catch (error) {
-    alert(error.message);
-  }
-});
-
-$('bowler-select').addEventListener('change', event => {
-  try {
-    state = changeBowler(state, event.target.value);
-    save();
-  } catch (error) {
-    alert(error.message);
-  }
-});
-
-$('next-innings').addEventListener('click', () => {
-  const name = prompt(
-    'Choose opening bowler:',
-    state.teams[state.bowlingTeam].players[0]
-  );
-
-  if (name) {
-    try {
-      state = startNextInnings(state, name);
-      save();
-    } catch (error) {
-      alert(error.message);
-    }
-  }
-});
-
-$('new-match').addEventListener('click', () => {
-  $('setup-dialog').showModal();
-});
-
-$('overlay-link').addEventListener('click', () => {
-  window.open('./overlay.html', '_blank');
-});
-
-$('copy-overlay').addEventListener('click', async () => {
-  const url = new URL('./overlay.html', location.href).href;
-
-  try {
-    await navigator.clipboard.writeText(url);
-    alert('Overlay URL copied!');
-  } catch {
-    prompt('Copy overlay URL:', url);
-  }
-});
-
-window.addEventListener('storage', event => {
-  if (event.key === KEY + '-ping') {
-    state = load();
-    render();
-  }
-});
-
-async function restoreServerState() {
-  try {
-    const response = await fetch('/api/state', {
-      cache: 'no-store'
-    });
-
-    if (!response.ok) {
-      throw new Error(`Server restore failed: ${response.status}`);
-    }
-
-    const result = await response.json();
-
-    if (result.state && result.state.teams) {
-      state = result.state;
-
-      localStorage.setItem(KEY, JSON.stringify(state));
-      render();
-    }
-  } catch (error) {
-    console.warn('Server restore unavailable:', error);
+  } else {
+    popupCard.classList.add('hidden');
   }
 }
-
-render();
-restoreServerState();
