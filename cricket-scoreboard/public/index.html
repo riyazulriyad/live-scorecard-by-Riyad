@@ -9,54 +9,53 @@
 <body>
   <!-- CONTROL PANEL VIEW -->
   <div id="control-app" class="app-shell">
-    <!-- Top Navbar -->
     <header class="topbar">
       <div class="brand">
         <span class="brand-logo">ScoreCast</span>
-        <span class="brand-sub">Broadcast Control Studio</span>
+        <span class="brand-sub" id="ui-active-tour-tag">No Tournament Selected</span>
       </div>
       <div class="topbar-actions">
-        <button class="btn-nav" onclick="openSetupModal()">⚙ Match Setup</button>
-        <button class="btn-nav" onclick="toggleTheme()">☀/☾ Theme</button>
+        <button class="btn-nav btn-green" onclick="openTournamentModal()">+ Create Tournament</button>
+        <button class="btn-nav btn-blue" onclick="openMatchModal()">+ Create Match</button>
         <button class="btn-nav highlight" onclick="openOverlayWindow()">↗ Open Overlay</button>
       </div>
     </header>
 
     <main class="dashboard-grid">
-      <!-- LEFT COLUMN: Live Header + Score Controller + Innings Table -->
+      <!-- LEFT COLUMN -->
       <div class="col-main">
         <!-- Live Match Hero Banner -->
         <section class="card hero-card">
           <div class="hero-meta">
-            <span class="badge-tour" id="ui-tour-name">MANIKGONJ TAPE BALL PREMIER LEAGUE</span>
+            <span class="badge-tour" id="ui-tour-name">TOURNAMENT</span>
             <span class="badge-live">● LIVE</span>
           </div>
           <div class="hero-match-title">
-            <span id="ui-match-info">MATCH 1 • GROUP STAGE • 2 OVERS</span>
-            <h1 id="ui-teams-title">Bangladesh vs India</h1>
+            <span id="ui-match-info">MATCH 1 • 20 OVERS</span>
+            <h1 id="ui-teams-title">Team A vs Team B</h1>
           </div>
 
           <div class="hero-scoreboard">
             <div class="hero-batters">
               <div class="batter-row active" id="ui-striker-row">
                 <span class="arrow">▸</span>
-                <span class="name" id="ui-striker-name">SOUMYA SARKAR</span>
+                <span class="name" id="ui-striker-name">BATTER 1</span>
                 <span class="score" id="ui-striker-score">0 (0)</span>
               </div>
               <div class="batter-row" id="ui-nonstriker-row">
                 <span class="arrow"></span>
-                <span class="name" id="ui-nonstriker-name">TAMIM IQBAL</span>
+                <span class="name" id="ui-nonstriker-name">BATTER 2</span>
                 <span class="score" id="ui-nonstriker-score">0 (0)</span>
               </div>
             </div>
 
             <div class="hero-center-score">
               <div class="main-runs" id="ui-main-score">0 - 0</div>
-              <div class="main-overs" id="ui-main-overs">0.0 / 2 ov</div>
+              <div class="main-overs" id="ui-main-overs">0.0 / 20 ov</div>
             </div>
 
             <div class="hero-bowler">
-              <div class="bowler-name" id="ui-bowler-name">ASHISH NEHRA</div>
+              <div class="bowler-name" id="ui-bowler-name">BOWLER 1</div>
               <div class="bowler-fig" id="ui-bowler-fig">0-0 (0.0)</div>
             </div>
           </div>
@@ -82,7 +81,6 @@
             <button class="ctrl-btn btn-danger" onclick="undoLastBall()">UNDO</button>
           </div>
 
-          <!-- Extra / Wicket Modifiers -->
           <div class="modifier-bar">
             <label class="mod-check"><input type="checkbox" id="chk-wide" /> Wide</label>
             <label class="mod-check"><input type="checkbox" id="chk-noball" /> No Ball</label>
@@ -91,7 +89,6 @@
             <label class="mod-check wicket"><input type="checkbox" id="chk-wicket" /> Wicket</label>
           </div>
 
-          <!-- Circular Run Buttons -->
           <div class="runs-circle-row">
             <button class="run-circle" onclick="scoreBall(0)">0</button>
             <button class="run-circle" onclick="scoreBall(1)">1</button>
@@ -103,7 +100,6 @@
             <button class="run-circle out-btn" onclick="scoreWicketDirect()">OUT</button>
           </div>
 
-          <!-- Quick Extra Buttons -->
           <div class="sub-label">QUICK EXTRAS</div>
           <div class="quick-extras-row">
             <button class="ctrl-btn" onclick="quickExtra('wide')">Wide (+1)</button>
@@ -115,7 +111,7 @@
 
         <!-- Innings Scorecard Table -->
         <section class="card">
-          <div class="card-header" id="ui-innings-table-title">INNINGS 1 — BANGLADESH 0/0 (0.0)</div>
+          <div class="card-header" id="ui-innings-table-title">INNINGS — TEAM A 0/0 (0.0)</div>
           <div class="table-wrap">
             <table class="score-table">
               <thead>
@@ -152,8 +148,21 @@
         </section>
       </div>
 
-      <!-- RIGHT COLUMN: Display Controller + Stream Output + Players -->
+      <!-- RIGHT COLUMN -->
       <div class="col-side">
+        <!-- Saved Tournaments & Matches Switcher -->
+        <section class="card">
+          <div class="card-header">TOURNAMENTS & MATCHES</div>
+          <div class="switcher-box">
+            <label>Active Tournament
+              <select id="select-active-tournament" onchange="switchTournament(this.value)"></select>
+            </label>
+            <label>Active Match
+              <select id="select-active-match" onchange="switchMatch(this.value)"></select>
+            </label>
+          </div>
+        </section>
+
         <!-- Display Controller -->
         <section class="card">
           <div class="card-header">DISPLAY CONTROLLER (OVERLAY MODE)</div>
@@ -161,16 +170,16 @@
             <button class="disp-btn active" data-mode="scorebar" onclick="setOverlayMode('scorebar', this)">Score bar</button>
             <button class="disp-btn" data-mode="miniscore" onclick="setOverlayMode('miniscore', this)">Mini score</button>
             <button class="disp-btn" data-mode="blank" onclick="setOverlayMode('blank', this)">Blank / Hide</button>
-            <button class="disp-btn" data-mode="tourname" onclick="setOverlayMode('tourname', this)">Tournament banner</button>
+            <button class="disp-btn" data-mode="tourname" onclick="setOverlayMode('tourname', this)">Tournament</button>
             <button class="disp-btn" data-mode="batting" onclick="setOverlayMode('batting', this)">Batting card</button>
             <button class="disp-btn" data-mode="bowling" onclick="setOverlayMode('bowling', this)">Bowling card</button>
-            <button class="disp-btn" data-mode="target" onclick="setOverlayMode('target', this)">Target / Equation</button>
-            <button class="disp-btn" data-mode="partnership" onclick="setOverlayMode('partnership', this)">Partnership</button>
+            <button class="disp-btn" data-mode="target" onclick="setOverlayMode('target', this)">Target / CRR</button>
+            <button class="disp-btn" data-mode="partnership" onclick="setOverlayMode('partnership', this)">Score info</button>
             <button class="disp-btn" data-mode="teams" onclick="setOverlayMode('teams', this)">Team lists</button>
           </div>
         </section>
 
-        <!-- Broadcast Animations & Ticker -->
+        <!-- Broadcast Events & Ticker -->
         <section class="card">
           <div class="card-header">BROADCAST EVENTS & TICKER</div>
           <div class="event-row">
@@ -234,49 +243,40 @@
   <!-- SLIM BOTTOM BROADCAST OVERLAY VIEW (?overlay=1)           -->
   <!-- ========================================================= -->
   <div id="overlay-app" class="overlay-canvas hidden">
-    <!-- Optional Top Scrolling Ticker -->
     <div id="ov-ticker-bar" class="ov-ticker hidden">
       <span class="ov-ticker-tag">LIVE UPDATE</span>
-      <marquee id="ov-ticker-text" scrollamount="5">Welcome to the live broadcast!</marquee>
+      <marquee id="ov-ticker-text" scrollamount="5"></marquee>
     </div>
 
-    <!-- Optional Event Flash Pill (FOUR / SIX / WICKET) -->
     <div id="ov-event-pill" class="ov-event-pill hidden">FOUR!</div>
-
-    <!-- Optional Pop-up Cards (Batting / Bowling / Teams / Target) -->
     <div id="ov-popup-card" class="ov-popup-card hidden"></div>
 
-    <!-- SLIM BOTTOM SCORE BAR (Matches Reference Screenshot) -->
     <div id="ov-bottom-bar" class="ov-bottom-bar">
-      <!-- Left Team Badge -->
-      <div class="ov-team-badge left" id="ov-team-a-badge">BANGLADESH</div>
+      <div class="ov-team-badge left" id="ov-team-a-badge">TEAM A</div>
 
-      <!-- Batters Block (Striker & Non-Striker) -->
       <div class="ov-batters-block">
         <div class="ov-batter-line striker">
-          <span class="ov-bat-name"><span class="ov-tri">▸</span> <span id="ov-striker-name">SOUMYA SARKAR</span></span>
+          <span class="ov-bat-name"><span class="ov-tri">▸</span> <span id="ov-striker-name">BATTER 1</span></span>
           <span class="ov-bat-stats"><strong id="ov-striker-runs">0</strong> <small id="ov-striker-balls">(0)</small></span>
         </div>
         <div class="ov-batter-line non-striker">
-          <span class="ov-bat-name"><span class="ov-tri"></span> <span id="ov-nonstriker-name">TAMIM IQBAL</span></span>
+          <span class="ov-bat-name"><span class="ov-tri"></span> <span id="ov-nonstriker-name">BATTER 2</span></span>
           <span class="ov-bat-stats"><strong id="ov-nonstriker-runs">0</strong> <small id="ov-nonstriker-balls">(0)</small></span>
         </div>
       </div>
 
-      <!-- Center Match Score Pill -->
       <div class="ov-center-block">
         <div class="ov-center-top">
-          <span class="ov-vs-tag" id="ov-vs-tag">BAN v IND</span>
+          <span class="ov-vs-tag" id="ov-vs-tag">TMA v TMB</span>
           <span class="ov-score-pill" id="ov-score-pill">0-0</span>
-          <span class="ov-overs-text" id="ov-overs-text">0.0 (2)</span>
+          <span class="ov-overs-text" id="ov-overs-text">0.0 (20)</span>
         </div>
         <div class="ov-center-sub" id="ov-center-sub">CRR 0.00 • FOURS 0 • SIXES 0</div>
       </div>
 
-      <!-- Bowler & Ball-by-Ball Dots -->
       <div class="ov-bowler-block">
         <div class="ov-bowler-top">
-          <span class="ov-bowler-name" id="ov-bowler-name">ASHISH NEHRA</span>
+          <span class="ov-bowler-name" id="ov-bowler-name">BOWLER 1</span>
           <span class="ov-bowler-fig" id="ov-bowler-fig">0-0 (0.0)</span>
         </div>
         <div class="ov-balls-dots" id="ov-balls-dots">
@@ -285,38 +285,65 @@
         </div>
       </div>
 
-      <!-- Right Team Badge -->
-      <div class="ov-team-badge right" id="ov-team-b-badge">INDIA</div>
+      <div class="ov-team-badge right" id="ov-team-b-badge">TEAM B</div>
     </div>
   </div>
 
-  <!-- MATCH SETUP MODAL -->
-  <div id="setup-modal" class="modal-backdrop hidden">
+  <!-- CREATE TOURNAMENT MODAL -->
+  <div id="tournament-modal" class="modal-backdrop hidden">
     <div class="modal-card">
-      <h3>Match & Broadcast Setup</h3>
-      <div class="form-grid">
+      <h3>Create New Tournament</h3>
+      <div class="form-grid single-col">
         <label>Tournament Name
-          <input type="text" id="set-tour" value="MANIKGONJ TAPE BALL PREMIER LEAGUE" />
+          <input type="text" id="new-tour-name" placeholder="e.g. Dhaka Premier League 2026" />
         </label>
-        <label>Match Info
-          <input type="text" id="set-match-info" value="MATCH 1 • GROUP STAGE" />
+        <label>Format / Overs Default
+          <input type="number" id="new-tour-overs" value="20" min="1" max="50" />
         </label>
-        <label>Batting Team (Team A)
-          <input type="text" id="set-team-a" value="Bangladesh" />
-        </label>
-        <label>Bowling Team (Team B)
-          <input type="text" id="set-team-b" value="India" />
-        </label>
-        <label>Total Overs
-          <input type="number" id="set-overs" value="2" min="1" max="50" />
-        </label>
-        <label>Target Runs (0 if 1st Innings)
-          <input type="number" id="set-target" value="0" min="0" />
+        <label>Venue / Notes
+          <input type="text" id="new-tour-venue" placeholder="e.g. Mirpur Stadium" />
         </label>
       </div>
       <div class="modal-footer">
-        <button class="ctrl-btn" onclick="closeSetupModal()">Cancel</button>
-        <button class="ctrl-btn btn-accent" onclick="saveMatchSetup()">Save & Apply</button>
+        <button class="ctrl-btn" onclick="closeTournamentModal()">Cancel</button>
+        <button class="ctrl-btn btn-accent" onclick="createTournament()">Save Tournament</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CREATE MATCH MODAL -->
+  <div id="match-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3>Create New Match</h3>
+      <div class="form-grid">
+        <label>Match Label
+          <input type="text" id="new-match-label" value="MATCH 1" />
+        </label>
+        <label>Total Overs
+          <input type="number" id="new-match-overs" value="20" min="1" max="50" />
+        </label>
+        <label>Batting Team (Team A)
+          <input type="text" id="new-match-team-a" placeholder="Team A Name" />
+        </label>
+        <label>Bowling Team (Team B)
+          <input type="text" id="new-match-team-b" placeholder="Team B Name" />
+        </label>
+        <label>Opening Striker
+          <input type="text" id="new-match-striker" placeholder="Striker Name" />
+        </label>
+        <label>Opening Non-Striker
+          <input type="text" id="new-match-nonstriker" placeholder="Non-Striker Name" />
+        </label>
+        <label>Opening Bowler
+          <input type="text" id="new-match-bowler" placeholder="Bowler Name" />
+        </label>
+        <label>Target (0 = 1st Innings)
+          <input type="number" id="new-match-target" value="0" min="0" />
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button class="ctrl-btn" onclick="closeMatchModal()">Cancel</button>
+        <button class="ctrl-btn btn-accent" onclick="createMatch()">Start Match</button>
       </div>
     </div>
   </div>
